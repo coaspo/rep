@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live Transcribe</title>
+</head>
+<body style="margin:0;display:flex;flex-direction:column;height:100vh">
+<div style="padding:4px">
+  <label>API key <input id="key" type="password"></label>
+  <button id="start">Start</button>
+  <button id="pause">Pause</button>
+  <button id="save">Save</button>
+</div>
+<textarea id="text" style="flex:1;box-sizing:border-box"></textarea>
+
+<script>
+const WS_URL = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=';
+const MODEL = 'models/gemini-3.5-transcribe-live';
+const $ = id => document.getElementById(id);
+const text = $('text');
+
+let ws, ctx, stream;
+let connecting = false; // opening mic and socket
+let ready = false;      // socket open and setup accepted
+let sending = false;    // audio is being sent (false while paused)
+
+// Audio worklet (inlined): converts mic audio to 16 kHz 16-bit PCM, 100 ms chunks
+const workletCode = `
+registerProcessor('pcm', class extends AudioWorkletProcessor {
+  out = []; pos = 0;
+  process(inputs) {
+    const ch = inputs[0][0];
+    if (!ch) return true;
+    const step = sampleRate / 16000;
+    for (; this.pos < ch.length; this.pos += step) this.out.push(ch[Math.floor(this.pos)]);
+    this.pos -= ch.length;
+    if (this.out.length >= 1600) {
+      const pcm = Int16Array.from(this.out, s => Math.max(-1, Math.min(1, s)) * 32767);
+      this.port.postMessage(pcm.buffer, [pcm.buffer]);
+      this.out = [];
+    }
+    return true;
+  }
+});`;
+
+const log = line => { text.value += line + '\n'; text.scrollTop = text.scrollHeight; };
+const send = obj => { if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj)); };
+const toBase64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+
+function cleanup() {
+  connecting = ready = sending = false;
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  if (ctx) ctx.close();
+}
+
+async function connect() {
+  const key = $('key').value.trim();
+  if (!key) return log('Error: enter an API key');
+  connecting = true;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    ctx = new AudioContext();
+    const url = URL.createObjectURL(new Blob([workletCode], { type: 'text/javascript' }));
+    await ctx.audioWorklet.addModule(url);
+    const node = new AudioWorkletNode(ctx, 'pcm');
+    ctx.createMediaStreamSource(stream).connect(node);
+    node.port.onmessage = e => {
+      if (sending) send({ realtimeInput: { audio: { data: toBase64(e.data), mimeType: 'audio/pcm;rate=16000' } } });
+    };
+
+    ws = new WebSocket(WS_URL + encodeURIComponent(key));
+    ws.onopen = () => send({
+      setup: {
+        model: MODEL,
+        generationConfig: { responseModalities: ['TEXT'] },
+        inputAudioTranscription: { languageCodes: [] }
+      }
+    });
+    ws.onmessage = async e => {
+      const msg = JSON.parse(typeof e.data === 'string' ? e.data : await e.data.text());
+      if (msg.setupComplete) { ready = true; connecting = false; sending = true; }
+      const final = msg.serverContent && msg.serverContent.inputTranscription;
+      if (final && final.text) log(final.text.trim()); // interim transcripts are ignored
+    };
+    ws.onclose = e => { log('Connection closed ' + e.code + ' ' + e.reason); cleanup(); };
+  } catch (err) {
+    log('Error: ' + err.message);
+    cleanup();
+  }
+}
+
+$('start').onclick = () => {
+  if (sending || connecting) return;  // already running: ignore
+  text.focus();
+  text.setSelectionRange(text.value.length, text.value.length);
+  if (ready) sending = true;          // resume after pause
+  else connect();
+};
+
+$('pause').onclick = () => {
+  if (!sending) return;
+  sending = false;
+  send({ realtimeInput: { audioStreamEnd: true } });
+};
+
+$('save').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text.value], { type: 'text/plain' }));
+  a.download = 'transcript.txt';
+  a.click();
+};
+</script>
+</body>
+</html>
