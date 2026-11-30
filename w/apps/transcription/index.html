@@ -94,24 +94,30 @@ async function connect() {
 }
 
 $('start').onclick = () => {
-  if (sending || connecting) return;  // already running: ignore
+  if (sending || connecting) return;
+  setBg('green');
   text.focus();
   text.setSelectionRange(text.value.length, text.value.length);
-  if (ready) sending = true;          // resume after pause
+  if (ready) sending = true;
   else connect();
 };
 
 $('pause').onclick = () => {
   if (!sending) return;
+  setBg('red');
   sending = false;
   send({ realtimeInput: { audioStreamEnd: true } });
 };
 
 $('save').onclick = () => {
+  const name = prompt('File name:', 'transcript.txt');
+  if (!name) return;
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([text.value], { type: 'text/plain' }));
-  a.download = 'transcript.txt';
+  a.download = name;
   a.click();
+  text.value = '';
+  setBg('white');
 };
 </script>
 </body>
