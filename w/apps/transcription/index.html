@@ -7,10 +7,13 @@
 </head>
 <body style="margin:0;display:flex;flex-direction:column;height:100vh">
 <div style="padding:4px">
-  <label>API key <input id="key" type="password"></label>
-  <button id="start">Start</button>
-  <button id="pause">Pause</button>
-  <button id="save">Save</button>
+  <label><input type="radio" name="lang" value="el-GR" checked>🇬🇷</label>
+  <label><input type="radio" name="lang" value="en-GB">🇬🇧</label> &nbsp; &nbsp;
+  <button id="start">&nbsp; 🎤 &nbsp;</button> &nbsp;
+  <button id="pause">&nbsp; ⏸️ &nbsp;</button> &nbsp; &nbsp;
+  <button id="save">Save</button> &nbsp; &nbsp; <a href="https://aistudio.google.com/docs/api-key">Get API key</a> &nbsp; &nbsp;
+  <label>API key: <input id="key" type="password"></label>
+
 </div>
 <textarea id="text" style="flex:1;box-sizing:border-box"></textarea>
 
@@ -74,7 +77,7 @@ async function connect() {
       setup: {
         model: MODEL,
         generationConfig: { responseModalities: ['TEXT'] },
-        inputAudioTranscription: { languageCodes: [] }
+        inputAudioTranscription: { languageCodes: [document.querySelector('input[name=lang]:checked').value] }
       }
     });
     ws.onmessage = async e => {
