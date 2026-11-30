@@ -47,7 +47,9 @@ registerProcessor('pcm', class extends AudioWorkletProcessor {
   }
 });`;
 
-const log = line => { text.value += line + '\n'; text.scrollTop = text.scrollHeight; };
+const setBg = color => { document.body.style.background = color; };
+const setLangDisabled = d => document.querySelectorAll('input[name=lang]').forEach(r => r.disabled = d);
+const log = line => { text.value += line; text.scrollTop = text.scrollHeight; };
 const send = obj => { if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj)); };
 const toBase64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
 
@@ -55,11 +57,12 @@ function cleanup() {
   connecting = ready = sending = false;
   if (stream) stream.getTracks().forEach(t => t.stop());
   if (ctx) ctx.close();
+  setLangDisabled(false); // socket is gone; language is read again on next connect
 }
 
 async function connect() {
   const key = $('key').value.trim();
-  if (!key) return log('Error: enter an API key');
+  if (!key) { log('Error: enter an API key'); return cleanup(); }
   connecting = true;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -96,6 +99,7 @@ async function connect() {
 $('start').onclick = () => {
   if (sending || connecting) return;
   setBg('green');
+  setLangDisabled(true);
   text.focus();
   text.setSelectionRange(text.value.length, text.value.length);
   if (ready) sending = true;
@@ -109,15 +113,39 @@ $('pause').onclick = () => {
   send({ realtimeInput: { audioStreamEnd: true } });
 };
 
-$('save').onclick = () => {
-  const name = prompt('File name:', 'transcript.txt');
-  if (!name) return;
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([text.value], { type: 'text/plain' }));
-  a.download = name;
-  a.click();
-  text.value = '';
-  setBg('white');
+$('save').onclick = async () => {
+  const content = text.value;
+  let ok = false;
+  try {
+    if (window.showSaveFilePicker) {
+      // Verifiable path: write completes only if close() resolves
+      const handle = await showSaveFilePicker({
+        suggestedName: 'transcript.txt',
+        types: [{ description: 'Text', accept: { 'text/plain': ['.txt'] } }]
+      });
+      const w = await handle.createWritable();
+      await w.write(content);
+      await w.close();
+      ok = true;
+    } else {
+      // Fallback: browsers give no completion signal for <a download>, so ask the user
+      const name = prompt('File name:', 'transcript.txt');
+      if (!name) return;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([content], { type: 'text/plain' }));
+      a.download = name;
+      a.click();
+      ok = confirm('Did the download complete?\nOK = clear text, Cancel = keep text.');
+    }
+  } catch (err) {
+    if (err.name !== 'AbortError') log('\nSave error: ' + err.message); // AbortError = user cancelled
+    return;
+  }
+  if (ok) {
+    text.value = '';
+    setBg('white');
+    setLangDisabled(false);
+  }
 };
 </script>
 </body>
