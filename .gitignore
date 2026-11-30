@@ -1,0 +1,26 @@
+**/tmp/**
+**/temp/**
+**/venv/**
+**/python-venv/**
+**/.pytest_cache/**
+
+**.idea
+** - Copy
+**.pyc
+**.iml
+**.log
+**.bak
+**.tmp
+**.egg*
+**a.py*
+**temp.**
+**tmp.**
+**workspace.xml
+**secrets.h
+**.env
+__pycache__/
+*.py[cod]
+credentials.json
+token.json
+**/.venv/**
+config.json

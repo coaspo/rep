@@ -1,0 +1,16 @@
+tmp/**
+__pycache__/**
+.idea/**
+logs-*/**
+tmp*
+.venv/**
+.geany
+
+**.log
+**.bak
+**.tmp
+**.iml
+a.py
+a.html
+.geany
+

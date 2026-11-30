@@ -1,0 +1,83 @@
+Top 50; million prescriptions;
+Lisinopril    105 High Blood Pressure (HBP) / ACE inhibitor
+                  stop production of angiotensin II which  narrows blood vessels
+Atorvastatin  105 high LDL cholesterol; HMG CoA reductase inhibitor (lipitor)
+                  slow cholesterol production
+Levothyroxine  79 hypothyroidism; hormone which  thyroid produces
+                  made from pig thyroid glands
+Metformin      72 type-2 diabetes; reduces sugar relased by liver
+                  refined herbal medicine from the flower of French lilac
+Amlodipine     68 HBP, coronary disease; calcium channel blocker
+                  relaxes blood vessels
+Metoprolol     59 HBP, beta blocker
+                  change how heart responds to nerve impulses - slows heart
+Omeprazole     57 gastroesophageal reflex,Proton Pump Inhibitor
+                  binds to and stops acid-producing pumps in the stomach
+                  pump exports hydrogen ions in 1:1 exchange for potassium ions
+Simvastatin    57 reduce risk of heart attack/stroke
+                  works like Atorvastatin, microbial/fermentation
+Losartan       52 HBP
+                  works like Lisinopril
+Albuterol      50 asthma,Chronic obstructive pulmonary disease (COPD)
+                  bronchodilator - relaxes muscles around the airways
+Gabapentin     46 epilepsy seizures;  mild tranquilizer, producies a euphoric high
+                  alters brain electrical activity/neurotransmitters
+Hydrochlorothiazide        42 HBP/edema; diuretic
+                              makes kidneys to remove water and salt
+Adetaminophen/Hydrocodone  40 pain, narcotic
+Sertaline      38 depression, obsessive-compulsive disorder (OCD), PTSD
+Fluricason     32 allergic rhinitis
+Montelukast    32 asthma
+Furosemide     31 edema
+Amoxixillin    28 infections
+Pantoprazole   27 gastroesophageal reflex
+Escitalopam    26 depression/anxiety
+Alprazolan     25 panic/anxiety
+Predisone      25 low corticosteroid; asthma, arthritis
+Buprpion       25 depression
+Pravastin      25 reduce heart attack/stroke
+Acetaminophen  24 pain, fever, high blood pressure
+Citalopram     24 depression
+Amphetamine    24 ADHD, high blood pressure
+Ibuprofen      24 pain, selling, stiffness
+Carvedilol     23 heart failure, HBP
+Trazodone      22 depression
+Fluoxetine     22 depression, OCD, eating disorders, panic, HBP
+Tramadol       21 moderate/severe pain
+Insulin Glargine 21 type 1 diabetes, produced by E-coli
+Clonazepam     21 seizures, panic attack, HBP
+Tamsulosin     20 enlarged prostate
+Atenolol       20 beta blocker for HBP
+Potassim       20 deficiency supplement
+Meloxicam      20 pain, rheumatoid arthritis (autoimmune)
+Rosuvastatin   20 heart attack, stoke; deduce LD cholesterol & triglycerides
+Clopidogrel    19 heart attack, stoke
+Propranolol    18 HBP, irregular heart, kidney, heart muscle
+Asririn        17 arthritis, fever, heart attack
+Cyclobenzaprin 17 muscle pain
+Hydrochlorothiazide/Lisinopril  17 HBP, ACE inhibitor
+Glipizide      17 type 2 diabetes
+Duloxetine     16 depression, anxiety, nerve damage, chronic pain
+Methylphenidate 16 ADHD
+Ranitidine     16 ulcers, gastroesophageal reflex
+Venlafaxine    16 depression, anxiety
+Zolpiden       16 insomnia
+
+(13/12/8 prescriptions for heart/depression/pain)
+
+60% of all drugs are non-prescription:
+1	Upper respiratory remedies	$8,799 millions
+2	Oral analgesics	            $4,323
+3 	Heartburn	                $3,229
+4	Antiperspirants	            $3,034
+5	Toothpaste	                $2,866
+6	Oral antiseptics / rinses	$1,461
+7	Laxatives               	$1,381
+8	First Aid	                $1,269
+9	Lip/oral treatment	        $1,189
+10	Sun protection	            $1,183
+11	Eye care	                $1,165
+12	Anti-smoking aids        	$1,006
+13	Topical analgesics            $861
+14	Sleep aids	                  $410
+15	Foot care	                  $356
