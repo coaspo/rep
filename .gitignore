@@ -15,3 +15,12 @@
 **a.py*
 **temp.**
 **tmp.**
+**workspace.xml
+**secrets.h
+**.env
+__pycache__/
+*.py[cod]
+credentials.json
+token.json
+**/.venv/**
+config.json
