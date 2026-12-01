@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GPS Speed Tracker</title>
+</head>
+<body style="font-family:sans-serif;margin:0;padding:12px;display:flex;justify-content:center">
+  <main style="width:100%;max-width:440px">
+    <h2 style="margin-top:0">GPS Speed Tracker</h2>
+    <div style="display:flex;gap:8px;margin-bottom:12px">
+      <button id="start" style="font-size:16px;padding:8px 14px">Start</button>
+      <button id="stop" disabled style="font-size:16px;padding:8px 14px">Stop</button>
+      <button id="reset" style="font-size:16px;padding:8px 14px">Reset</button>
+    </div>
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px">
+      <svg viewBox="-100 -100 200 200" width="160" height="160" role="img" aria-label="Compass">
+        <g id="rose" font-size="22" text-anchor="middle" fill="#333">
+          <circle r="92" fill="none" stroke="#888" stroke-width="2"/>
+          <path d="M0-50V50M-50 0H50" stroke="#888" stroke-width="2"/>
+          <text y="-66" fill="#c00" font-weight="bold">N</text>
+          <text y="84">S</text><text x="-72" y="8">W</text><text x="72" y="8">E</text>
+        </g>
+        <polygon id="arrow" points="0,-58 12,-34 5,-34 5,40 -5,40 -5,-34 -12,-34" fill="#999" fill-opacity="0.85"/>
+      </svg>
+      <div style="line-height:1.7">
+        Travel (GPS): <b id="travel">-</b><br>
+        Phone faces: <b id="facing">-</b>
+      </div>
+    </div>
+    <table style="width:100%;border-collapse:collapse;font-size:18px">
+      <tr><td>GPS speed</td><td id="speed">-</td></tr>
+      <tr><td>Speed accuracy</td><td id="accuracy">-</td></tr>
+      <tr><td>Steps</td><td id="steps">0</td></tr>
+      <tr><td>Distance</td><td id="distance">0.00 km (0.00 mi)</td></tr>
+    </table>
+    <p id="status" style="color:#555;min-height:1.2em"></p>
+    <h3>Average walking speeds</h3>
+    <table id="walking" style="width:100%;border-collapse:collapse;text-align:left"></table>
+  </main>
+
+<script>
+const $ = id => document.getElementById(id);
+
+// The Geolocation API reports speed in meters per second; multiply by 3.6 to get km/h.
+const API_SPEED_TO_KMH = 3.6, MILES_PER_KM = 0.621371;
+// Step detection on the accelerometer reading (gravity included, about 9.8 when still).
+const ACCEL_HIGH = 11.5, ACCEL_LOW = 10, MIN_STEP_MS = 300;   // tune these for your phone
+// Android reports an absolute (north-referenced) orientation; iPhone adds webkitCompassHeading instead.
+const COMPASS_EVENT = 'ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation';
+const DIRECTIONS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+const GPS_ERRORS = { 1: 'Location permission denied', 2: 'Position unavailable', 3: 'Waiting for a GPS fix...' };
+const WALKING = [   // age, women km/h, men km/h
+  ['40-49', 5.00, 5.15], ['50-59', 4.72, 5.15], ['60-69', 4.46, 5.15], ['70-79', 4.07, 4.54], ['80-89', 3.38, 3.49]];
+
+let watchId = null, lastFixTime = null, distanceKm = 0;
+let steps = 0, lastStepTime = 0, aboveThreshold = false;
+let deviceHeading = null, travelHeading = null, lastTravel = null;   // degrees from north
+let drawQueued = false, compassSeen = false;
+
+const formatSpeed = kmh => `${kmh.toFixed(1)} km/h (${(kmh * MILES_PER_KM).toFixed(1)} mph)`;
+
+function setStatus(text) {
+  if ($('status').textContent !== text) $('status').textContent = text;
+}
+
+function showTotals() {
+  $('steps').textContent = steps;
+  $('distance').textContent = `${distanceKm.toFixed(2)} km (${(distanceKm * MILES_PER_KM).toFixed(2)} mi)`;
+}
+
+function onPosition({ coords, timestamp }) {
+  const seconds = lastFixTime === null ? null : (timestamp - lastFixTime) / 1000;
+  lastFixTime = timestamp;
+  travelHeading = Number.isFinite(coords.heading) ? coords.heading : null;   // null when standing still
+  queueDraw();
+
+  // The browser gives position accuracy (meters), not speed accuracy. As a rough upper bound,
+  // treat the position error as spread over the time between two fixes.
+  const accuracyKmh = seconds > 0 ? coords.accuracy / seconds * API_SPEED_TO_KMH : null;
+  $('accuracy').textContent = accuracyKmh === null ? 'n/a' : `± ${formatSpeed(accuracyKmh)} (rough)`;
+
+  if (coords.speed === null) {                       // unknown speed is not the same as standing still
+    $('speed').textContent = 'n/a';
+    return setStatus('Waiting for a speed from the GPS');
+  }
+  const kmh = coords.speed * API_SPEED_TO_KMH;
+  $('speed').textContent = formatSpeed(kmh);
+  if (seconds > 0) distanceKm += kmh * seconds / 3600;
+  showTotals();
+  setStatus('Tracking');
+}
+
+function onGpsError(error) {
+  if (error.code === 1) stop();                      // permission denied: nothing more will arrive
+  setStatus(GPS_ERRORS[error.code] ?? error.message);
+}
+
+function handleMotion(event) {
+  const a = event.accelerationIncludingGravity;
+  if (!a || a.x === null) return setStatus('No accelerometer data: steps are not counted');
+  const strength = Math.hypot(a.x, a.y, a.z);
+
+  if (strength > ACCEL_HIGH && !aboveThreshold) {    // rising edge of a step
+    aboveThreshold = true;
+    if (event.timeStamp - lastStepTime > MIN_STEP_MS) {
+      steps++;
+      lastStepTime = event.timeStamp;
+      showTotals();
+    }
+  } else if (strength < ACCEL_LOW) {
+    aboveThreshold = false;
+  }
+}
+
+function handleOrientation(event) {
+  const heading = event.webkitCompassHeading ??
+    (event.absolute && event.alpha !== null ? (360 - event.alpha) % 360 : null);   // degrees clockwise from north
+  if (heading === null || heading === undefined) return;
+  compassSeen = true;
+  deviceHeading = heading;
+  queueDraw();
+}
+
+function queueDraw() {                              // redraw at most once per animation frame
+  if (drawQueued) return;
+  drawQueued = true;
+  requestAnimationFrame(drawCompass);
+}
+
+const describe = degrees => `${Math.round(degrees) % 360}° (${DIRECTIONS[Math.round(degrees / 22.5) % 16]})`;
+
+function drawCompass() {
+  drawQueued = false;
+  $('travel').textContent = travelHeading === null ? 'n/a (keep moving)' : describe(travelHeading);
+  const phone = deviceHeading ?? 0;                  // without a compass, assume the phone points north
+  if (deviceHeading !== null) {
+    $('facing').textContent = describe(deviceHeading);
+    $('rose').setAttribute('transform', `rotate(${-phone})`);              // the cross turns against the phone
+  }
+  if (travelHeading !== null) lastTravel = travelHeading;
+  const arrow = $('arrow');                          // red = live GPS direction, grey = last known (or none yet)
+  arrow.setAttribute('fill', travelHeading === null ? '#999' : '#c00');
+  arrow.setAttribute('transform', `rotate(${(lastTravel ?? phone) - phone})`);
+}
+
+function setRunning(running) {
+  $('start').disabled = running;
+  $('stop').disabled = !running;
+}
+
+async function start() {                            // runs from a click, which iOS needs for motion access
+  setRunning(true);
+  lastFixTime = null;
+  if (navigator.geolocation) {
+    watchId = navigator.geolocation.watchPosition(onPosition, onGpsError,
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 });
+  } else {
+    setStatus('Geolocation is not supported');
+  }
+  try {
+    const ask = window.DeviceMotionEvent?.requestPermission;
+    if (ask && await DeviceMotionEvent.requestPermission() !== 'granted') {
+      return setStatus('Motion access denied: steps are not counted');
+    }
+    addEventListener('devicemotion', handleMotion);
+    addEventListener(COMPASS_EVENT, handleOrientation);
+    compassSeen = false;
+    setTimeout(() => { if (!compassSeen) $('facing').textContent = 'No compass data'; }, 3000);
+  } catch (error) {
+    setStatus('Motion sensor error: ' + error.message);
+  }
+}
+
+function stop() {
+  navigator.geolocation?.clearWatch(watchId);
+  removeEventListener('devicemotion', handleMotion);
+  removeEventListener(COMPASS_EVENT, handleOrientation);
+  setRunning(false);
+  setStatus('Stopped');
+}
+
+function reset() {
+  steps = 0;
+  distanceKm = 0;
+  showTotals();
+}
+
+$('walking').innerHTML = '<tr><th>Age</th><th>Women</th><th>Men</th></tr>' +
+  WALKING.map(([age, women, men]) =>
+    `<tr><td>${age}</td><td>${formatSpeed(women)}</td><td>${formatSpeed(men)}</td></tr>`).join('');
+
+$('start').addEventListener('click', start);
+$('stop').addEventListener('click', stop);
+$('reset').addEventListener('click', reset);
+</script>
+</body>
+</html>

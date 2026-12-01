@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hacker News stories</title>
+</head>
+<body style="font-family:sans-serif;margin:0;height:100dvh;display:flex;flex-direction:column">
+  <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px">
+    <label>From <select id="from" style="font-size:16px"></select></label>
+    <label>To <select id="to" style="font-size:16px"></select></label> &nbsp;&nbsp;
+    <label>Min points <input id="min" type="number" min="1" value="500" style="font-size:16px;width:5em"></label> &nbsp;&nbsp;
+    <button id="go" title="Press Esc to stop" style="font-size:16px;padding:6px 12px">Webscrape</button> &nbsp;&nbsp;
+    <b id="status"></b>
+  </div>
+  <div id="out" style="flex:1;min-height:0;overflow:auto;border-top:1px solid #ccc;padding:8px;line-height:1.6"></div>
+<script>
+const DELAY_MS = 500; let stopped = false;   // delay before each day and retry; Esc sets stopped
+const HN = 'https://news.ycombinator.com/item?id=';
+const stories = new Map(), problems = [];   // stories: one entry per link; problems: days to report at the end
+let fileName = '';                          // set when a run starts, e.g. hacker-news-26-10-26-11.html
+const DAY_FORMAT = { day: 'numeric', month: 'short', year: 'numeric' };
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+const seconds = ms => Math.floor(ms / 1000);
+const format = (ms, options) => new Date(ms).toLocaleDateString('en-GB', options).replace('Sept', 'Sep');
+const monthEnd = ms => { const d = new Date(ms); return new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime(); };
+const addDays = (ms, n) => { const d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n).getTime(); };
+const link = (text, href) =>
+  Object.assign(document.createElement('a'), { textContent: text, href, target: '_blank', rel: 'noopener' });
+
+// current month and the 12 before it, oldest first; both menus start on the current month
+const now = new Date();
+for (let i = 12; i >= 0; i--) {
+  const ms = new Date(now.getFullYear(), now.getMonth() - i, 1).getTime();
+  for (const id of ['from', 'to']) {
+    $(id).add(new Option(format(ms, { month: 'short', year: 'numeric' }), ms, false, i === 0));
+  }
+}
+
+function show(...parts) {                       // append one line to the output box
+  const line = document.createElement('div');
+  line.append(...parts);
+  $('out').append(line);
+  return line;
+}
+
+function collect(hit) {
+  const external = /^https?:\/\//i.test(hit.url ?? '');   // only http(s) links are allowed
+  const href = external ? hit.url : HN + hit.objectID;
+  const known = stories.get(href);
+  if (!known || known.points < hit.points) {              // one entry per link, keeping the higher score
+    stories.set(href, { href, id: hit.objectID, title: hit.title, points: hit.points, comments: hit.num_comments ?? 0 });
+  }
+}
+
+const sortedStories = () => [...stories.values()].sort((a, b) => b.points - a.points);   // highest points first
+
+function showStories() {                                  // sorted links, then any problems
+  $('out').replaceChildren();
+  sortedStories().forEach(story =>
+    show(`${story.points} pts `, link(story.title, story.href), ' (', link(`${story.comments} comments`, HN + story.id), ')'));
+  problems.forEach(({ color, parts }) => show(...parts).style.color = color);
+}
+
+const escapeHtml = text => text.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const yearMonth = ms => { const d = new Date(ms); return `${String(d.getFullYear()).slice(2)}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+
+
+async function getJSON(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error('HTTP ' + response.status);
+  return response.json();
+}
+
+async function getJSONWithRetry(url) {          // one retry after DELAY_MS, then the error is passed on
+  try { return await getJSON(url); }
+  catch { await sleep(DELAY_MS); if (stopped) throw new Error('stopped'); return getJSON(url); }
+}
+
+async function scrape() {
+  const first = +$('from').value, lastMonth = +$('to').value;
+  if (first > lastMonth) { $('status').textContent = 'The start month is after the end month'; return; }
+  const end = Math.min(monthEnd(lastMonth), Date.now());   // the current month stops at now
+  const minPoints = Math.max(1, +$('min').value || 100);
+  fileName = `hacker-news-${yearMonth(first)}-${yearMonth(lastMonth)}.html`;
+  stopped = false;
+  const controls = document.querySelectorAll('select, input, button');
+  controls.forEach(c => c.disabled = true);
+  stories.clear();
+  problems.length = 0;
+  $('out').replaceChildren();
+  show('Collecting links. They appear sorted by points when the run finishes (Esc stops early and shows what was found).');
+
+  for (let day = addDays(end - 1, 0); day >= first && !stopped; day = addDays(day, -1)) {   // newest day first
+    const label = format(day, DAY_FORMAT);
+    $('status').textContent = `Scraping: ${label} - ${stories.size} links` + (problems.length ? `, ${problems.length} issues` : '');
+    const query = new URLSearchParams({ tags: 'story', hitsPerPage: 1000, numericFilters:   // documented operators: > and <
+      `points>${minPoints - 1},created_at_i>${seconds(day) - 1},created_at_i<${seconds(Math.min(addDays(day, 1), end))}` });
+    const url = 'https://hn.algolia.com/api/v1/search_by_date?' + query;
+    try {
+      const { hits, nbHits } = await getJSONWithRetry(url);
+      hits.forEach(collect);
+      if (nbHits > hits.length) problems.push({ color: '#b60', parts: [`${label}: only ${hits.length} of ${nbHits} stories shown`] });
+    } catch (error) {
+      if (!stopped) problems.push({ color: '#b00', parts: [`${label}: failed (${error.message}) `, link('open this URL to test', url)] });
+    }
+    await sleep(DELAY_MS);
+  }
+  showStories();
+  $('status').textContent = `${stopped ? 'Stopped' : 'Done'}: ${stories.size} stories`;
+  controls.forEach(c => c.disabled = false);
+}
+
+$('go').addEventListener('click', scrape);
+addEventListener('keydown', event => { if (event.key === 'Escape') stopped = true; });
+</script>
+</body>
+</html>

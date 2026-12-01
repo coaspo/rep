@@ -12,6 +12,7 @@ apps/email-AI-app/readme.txt
 apps/email-AI-app/templates/index.html
 apps/gps/position.html
 apps/gps/position_test.html
+apps/gps_tracker.html
 apps/greek_words_flash_cards/12_ancient_greek_words.html
 apps/greek_words_flash_cards/tricky_translations.html
 apps/greek_words_flash_cards/λέξεις_101.html
@@ -19,11 +20,10 @@ apps/greek_words_flash_cards/λέξεις_102.html
 apps/greek_words_flash_cards/λέξεις_απο_βιβλια.html
 apps/list-system-attributes.html
 apps/night-sky/sky.html
+apps/relax-breathing.html
 apps/reputable_web_sites.html
-apps/transcription/index.html
-apps/wep_page/elasped_distance.html
-apps/wep_page/relax-breathing.html
-apps/wep_page/walking_speed.html
+apps/speach-to-text.html
+apps/ycombinator_news_scraper.html
 apps/τν-προτροπή-περιήγητη-επέκταση/ΔΙΑΒΑΣΕΜΕ.txt
 apps/τν-προτροπή-περιήγητη-επέκταση/Δοκιμές.txt
 apps/τν-προτροπή-περιήγητη-επέκταση/Προχείρο.txt

@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="../a.png">
+  <title>Breathing</title>
+  <style>
+    form label { display: block; margin-top: 6px; font-size: 14px; }
+    form input, form button { box-sizing: border-box; width: 100%; padding: 6px; font-size: 16px; border-radius: 4px; }
+    form button { margin-top: 6px; border: 0; color: white; cursor: pointer; }
+    form button:disabled { opacity: 0.5; cursor: default; }
+  </style>
+</head>
+<body style="margin:0;height:100dvh;overflow:hidden;background:#f0f0f0;font-family:sans-serif">
+  <div id="circle" style="position:absolute;left:50%;top:50%;width:max(100vw,100vh);height:max(100vw,100vh);border-radius:50%;background:lightgreen"></div>
+  <div id="status" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;font-size:24px;font-weight:bold;white-space:pre-line;pointer-events:none">Ready</div>
+  <div id="announce" aria-live="polite" style="position:absolute;left:-9999px"></div>
+  <form id="form" style="position:absolute;top:8px;left:8px;z-index:10;width:124px;padding:8px;box-sizing:border-box;background:white;border-radius:8px;box-shadow:0 4px 8px rgba(0,0,0,.1)">
+    <h2 style="margin:0 0 4px;font-size:18px;text-align:center">Breathing</h2>
+    <label>Inhale (sec.) <input id="inhale" type="number" step="any" min="0" value="4" required></label>
+    <label>Wait (sec.) <input id="wait" type="number" step="any" min="0" value="0" required></label>
+    <label>Exhale (sec.) <input id="exhale" type="number" step="any" min="0" value="6" required></label>
+    <button id="start" style="background:#3498db">Start</button>
+    <button id="stop" type="button" disabled style="background:#e74c3c">Stop</button>
+    <button id="reset" type="button" style="background:#2ecc71">Reset</button>
+  </form>
+<script>
+const $ = id => document.getElementById(id);
+const MIN_PX = 100;                                   // circle diameter when it is small
+let times = null, startTime = 0, frameId = 0, lastPhase = '', wakeLock = null;   // times: seconds per phase while running
+
+const ease = p => (1 - Math.cos(Math.PI * p)) / 2;    // gentle start and end of each movement
+
+function setSize(fraction) {                          // 0 = small circle, 1 = fills the screen
+  const full = $('circle').offsetWidth;
+  const scale = (MIN_PX + (full - MIN_PX) * fraction) / full;
+  $('circle').style.transform = `translate(-50%, -50%) scale(${scale})`;
+}
+
+function showText(phase, seconds) {
+  const text = `${phase}\n${seconds}s`;
+  if ($('status').textContent !== text) $('status').textContent = text;
+  if (phase !== lastPhase) { lastPhase = phase; $('announce').textContent = phase; }   // screen readers hear phase changes only
+}
+
+function frame(now) {                                 // one timer drives everything, so nothing can drift
+  const { inhale, wait, exhale } = times;
+  const t = (Math.max(0, now - startTime) / 1000) % (inhale + wait + exhale);   // seconds into this breath
+  if (t < inhale) {
+    setSize(ease(t / inhale));
+    showText('inhale', Math.ceil(inhale - t));
+  } else if (t < inhale + wait) {
+    setSize(1);
+    showText('wait', Math.ceil(inhale + wait - t));
+  } else {
+    setSize(ease(1 - (t - inhale - wait) / exhale));
+    showText('exhale', Math.ceil(inhale + wait + exhale - t));
+  }
+  frameId = requestAnimationFrame(frame);
+}
+
+async function keepAwake(on) {                        // stops the phone screen from dimming mid-session
+  try {
+    if (on) wakeLock = await navigator.wakeLock?.request('screen');
+    else { await wakeLock?.release(); wakeLock = null; }
+  } catch { /* not supported or refused: ignore */ }
+}
+
+function setRunning(on) {                             // buttons and fields lock while a session runs
+  $('start').disabled = on;
+  $('stop').disabled = !on;
+  $('form').querySelectorAll('input').forEach(input => input.disabled = on);
+  keepAwake(on);
+}
+
+function stop() {
+  cancelAnimationFrame(frameId);
+  times = null;
+  setRunning(false);
+}
+
+$('form').addEventListener('submit', event => {
+  event.preventDefault();
+  const [inhale, wait, exhale] = ['inhale', 'wait', 'exhale'].map(id => +$(id).value);
+  if (inhale + wait + exhale < 1) { $('status').textContent = 'Total must be at least 1 second'; return; }
+  times = { inhale, wait, exhale };
+  startTime = performance.now();
+  lastPhase = '';
+  setRunning(true);
+  frameId = requestAnimationFrame(frame);
+});
+
+$('stop').addEventListener('click', () => { stop(); $('status').textContent = 'Stopped'; });
+$('reset').addEventListener('click', () => { stop(); $('form').reset(); setSize(0); $('status').textContent = 'Ready'; });
+addEventListener('resize', () => { if (!times) setSize(0); });
+setSize(0);
+</script>
+</body>
+</html>
