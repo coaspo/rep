@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="../a.png">
+  <title>Notes</title>
+</head>
+<body style="margin:0;height:100dvh;display:flex;flex-direction:column;font-family:sans-serif">
+  <div id="bar" style="padding:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+    <button id="save" style="font-size:16px;padding:8px 12px">Save in Download folder</button>
+    <button id="copy" style="font-size:16px;padding:8px 12px">Copy</button>
+    <label>File: <input id="fileName" style="font-size:16px"></label>
+    <b id="info"></b>
+  </div>
+  <textarea id="editor" aria-label="Notes" style="flex:1;min-height:0;box-sizing:border-box;width:100%;padding:10px;border:1px solid #ccc;font:16px Monaco,'Courier New',monospace"></textarea>
+
+<script>
+const $ = id => document.getElementById(id);
+const TEXT = 'notes:text', DOWNLOADED = 'notes:downloaded';
+const ed = $('editor'), info = $('info'), bar = $('bar');
+
+const read = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const write = k => v => { try { localStorage.setItem(k, v); } catch (e) { info.textContent = 'Browser storage failed (' + e.name + ')'; } };
+
+ed.value = read(TEXT) ?? '';
+let downloaded = read(DOWNLOADED) ?? '';
+
+// amber panel + "Not saved" when the text differs from the last download
+function update() {
+  const changed = ed.value !== downloaded;
+  bar.style.background = changed ? '#fff3cd' : '';
+  info.textContent = changed ? 'Not saved' : 'Saved';
+}
+
+const d = new Date(), p = n => String(n).padStart(2, '0');   // local date, not UTC
+$('fileName').value = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}.txt`;
+
+function download() {
+  const url = URL.createObjectURL(new Blob([ed.value], { type: 'text/plain;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url; a.download = $('fileName').value || 'note.txt';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  downloaded = ed.value;
+  write(DOWNLOADED)(downloaded);
+  update();
+}
+
+async function copy() {
+  try { await navigator.clipboard.writeText(ed.value); info.textContent = 'Copied'; }
+  catch (e) { info.textContent = 'Copy failed'; }
+}
+
+const store = () => write(TEXT)(ed.value);
+ed.addEventListener('input', () => { update(); store(); });
+addEventListener('pagehide', store);
+document.addEventListener('visibilitychange', () => document.hidden && store());
+$('save').addEventListener('click', download);
+$('copy').addEventListener('click', copy);
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); download(); }
+});
+update();
+</script>
+</body>
+</html>

@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Browser check</title>
+</head>
+<body style="font-family:monospace">
+  <pre id="sysinfo" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>
+  <pre id="position"></pre>
+  <pre id="delta_position"></pre>
+  Refresh page to update geolocation.
+  <br><button id="motionBtn" hidden>Enable motion sensors</button>
+  <pre id="acceleration"></pre>
+  <pre id="orientation"></pre>
+  <pre id="velocity"></pre>
+
+<script>
+// OS/browser detection is a rewrite of the viazenetti "JavaScript Client Detection" idea,
+// now regex-table based and using userAgentData where available.
+const $ = id => document.getElementById(id);
+const val = x => x == null ? '?' : x;
+const diff = (a, b) => a == null || b == null ? '?' : a - b;
+const show = (id, title, rows) => $(id).textContent =
+  title + '\n' + rows.map(([k, v]) => ' ' + (k + ':').padEnd(20) + v).join('\n');
+
+// ---------- System info ----------
+(async function sysinfo() {
+  const info = {};                       // insertion order = display order
+  const draw = () => show('sysinfo', 'Navigator', Object.entries(info));
+  const mm = q => matchMedia(q).matches;
+  const ua = navigator.userAgent;
+
+  const osList = [
+    ['Windows', /Windows NT ([\d.]+)/, v => ({'10.0':'10/11','6.3':'8.1','6.2':'8','6.1':'7','6.0':'Vista','5.1':'XP'}[v] || v)],
+    ['Android', /Android ([\d.]+)/],
+    ['iOS',     /(?:iPhone|iPad|iPod).*? OS ([\d_]+)/, v => v.replace(/_/g, '.')],
+    ['ChromeOS',/CrOS \S+ ([\d.]+)/],
+    ['macOS',   /Mac OS X ([\d_.]+)/, v => v.replace(/_/g, '.')],
+    ['Linux',   /Linux|X11/]
+  ];
+  const browserList = [
+    ['Edge',             /Edg(?:e|A|iOS)?\/([\d.]+)/],
+    ['Opera',            /OPR\/([\d.]+)/],
+    ['Samsung Internet', /SamsungBrowser\/([\d.]+)/],
+    ['Firefox',          /(?:Firefox|FxiOS)\/([\d.]+)/],
+    ['Chrome',           /(?:Chrome|CriOS)\/([\d.]+)/],
+    ['Safari',           /Version\/([\d.]+).*Safari/],
+    ['Internet Explorer',/(?:MSIE |Trident.*rv:)([\d.]+)/]
+  ];
+
+  let os = '-', osVer = '-', browser = '-', browserVer = '-';
+  try {
+    for (const [name, re, fix] of osList) {
+      const m = re.exec(ua);
+      if (m) { os = name; osVer = m[1] ? (fix ? fix(m[1]) : m[1]) : '-'; break; }
+    }
+    if (os === 'macOS' && navigator.maxTouchPoints > 1) os = 'iPadOS (UA says macOS)';
+    for (const [name, re] of browserList) {
+      const m = re.exec(ua);
+      if (m) { browser = name; browserVer = m[1]; break; }
+    }
+  } catch (e) { info['Detect error'] = e.message; }
+
+  info['OS'] = `${os} ${osVer}`;
+  info['Browser'] = `${browser} ${parseInt(browserVer) || ''} (${browserVer})`;
+  info['Platform'] = navigator.userAgentData?.platform || navigator.platform;
+  info['Mobile'] = navigator.userAgentData?.mobile ?? /Mobi|Android|iPhone|iPad/.test(ua);
+  info['Full User Agent'] = ua;
+  info['Language'] = `${navigator.language} (${(navigator.languages || []).join(', ')})`;
+  info['Time zone'] = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  info['CPU threads'] = val(navigator.hardwareConcurrency);
+  info['Device memory'] = navigator.deviceMemory ? navigator.deviceMemory + ' GB (capped)' : '?';
+  info['Touch points'] = navigator.maxTouchPoints;
+  info['Online'] = navigator.onLine;
+  info['Cookies'] = navigator.cookieEnabled;
+  info['Secure context'] = isSecureContext;
+  info['Webdriver'] = navigator.webdriver;
+  info['PDF viewer'] = val(navigator.pdfViewerEnabled);
+  info['Screen'] = `${screen.width} x ${screen.height} (avail ${screen.availWidth} x ${screen.availHeight})`;
+  info['Viewport'] = `${innerWidth} x ${innerHeight} (outer ${outerWidth} x ${outerHeight})`;
+  info['Pixel ratio'] = devicePixelRatio;
+  info['Color depth'] = screen.colorDepth + ' bit';
+  info['Orientation'] = screen.orientation?.type || '?';
+  info['Dark mode'] = mm('(prefers-color-scheme: dark)');
+  info['Reduced motion'] = mm('(prefers-reduced-motion: reduce)');
+  info['Hover / pointer'] = `${mm('(hover: hover)') ? 'hover' : 'no hover'} / ${mm('(pointer: coarse)') ? 'coarse' : 'fine'}`;
+  info['Display mode'] = ['standalone', 'fullscreen', 'minimal-ui', 'browser'].find(m => mm(`(display-mode: ${m})`)) || '?';
+  const c = navigator.connection;
+  info['Connection'] = c ? `${c.effectiveType}, ${c.downlink} Mbps, rtt ${c.rtt} ms, saveData ${c.saveData}` : '? (unsupported)';
+  try { info['Local storage'] = typeof localStorage !== 'undefined'; } catch (e) { info['Local storage'] = 'blocked'; }
+  draw();
+
+  // Async extras, each optional
+  try {
+    const h = await navigator.userAgentData?.getHighEntropyValues(['platformVersion', 'architecture', 'bitness', 'model', 'fullVersionList']);
+    if (h) {
+      let v = h.platformVersion;
+      if (navigator.userAgentData.platform === 'Windows') v = parseInt(v) >= 13 ? '11' : '10';
+      info['OS'] = `${navigator.userAgentData.platform} ${v}`;
+      info['CPU arch'] = `${h.architecture} ${h.bitness}-bit`;
+      if (h.model) info['Device model'] = h.model;
+      info['Browser'] += ' | ' + h.fullVersionList.map(b => `${b.brand} ${b.version}`).join(', ');
+    }
+  } catch (e) {}
+  try {
+    const b = await navigator.getBattery?.();
+    if (b) info['Battery'] = `${Math.round(b.level * 100)}%, ${b.charging ? 'charging' : 'not charging'}`;
+  } catch (e) {}
+  try {
+    const s = await navigator.storage?.estimate?.();
+    if (s) info['Storage'] = `${(s.usage / 1e6).toFixed(1)} MB used of ~${(s.quota / 1e9).toFixed(1)} GB`;
+  } catch (e) {}
+  try {
+    const gl = document.createElement('canvas').getContext('webgl');
+    const x = gl?.getExtension('WEBGL_debug_renderer_info');
+    info['GPU'] = x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : 'unavailable';
+  } catch (e) {}
+  for (const name of ['geolocation', 'notifications', 'camera', 'microphone']) {
+    try { info['Permission: ' + name] = (await navigator.permissions.query({ name })).state; }
+    catch (e) { info['Permission: ' + name] = '?'; }
+  }
+  draw();
+})();
+
+// ---------- Geolocation ----------
+function distance(a, b) {               // haversine, meters (movable-type.co.uk/scripts/latlong.html)
+  const R = 6371e3, rad = Math.PI / 180;
+  const dPhi = (b.lati - a.lati) * rad, dLam = (b.long - a.long) * rad;
+  const h = Math.sin(dPhi / 2) ** 2 +
+            Math.cos(a.lati * rad) * Math.cos(b.lati * rad) * Math.sin(dLam / 2) ** 2;
+  return Math.round(2 * R * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h)));
+}
+
+function showPosition(position) {
+  const c = position.coords;
+  const geo = { lati: c.latitude, long: c.longitude, accu: c.accuracy, alti: c.altitude,
+                alti_accu: c.altitudeAccuracy, head: c.heading, speed: c.speed, ts: position.timestamp };
+  const mph = s => s == null ? '?' : (s * 2.23694).toFixed(1);
+
+  show('position', 'Current geolocation', [
+    ['latitude', geo.lati],
+    ['longitude', geo.long],
+    ['accuracy', geo.accu + ' m'],
+    ['altitude', val(geo.alti) + ' m'],
+    ['altitude accuracy', val(geo.alti_accu) + ' m'],
+    ['heading', val(geo.head) + ' deg clockwise from North'],
+    ['speed', `${val(geo.speed)} m/s (${mph(geo.speed)} MPH)`],
+    ['timestamp', `${geo.ts} ms since 1970-01-01`],
+    ['', new Date(geo.ts).toISOString()]
+  ]);
+
+  try {
+    const prev = JSON.parse(localStorage.getItem('prev_geo'));
+    if (prev && prev.lati != null) {
+      show('delta_position', 'Change since ' + new Date(prev.ts).toISOString(), [
+        ['distance', distance(geo, prev).toLocaleString('en-US') + ' m'],
+        ['latitude', diff(geo.lati, prev.lati)],
+        ['longitude', diff(geo.long, prev.long)],
+        ['accuracy', diff(geo.accu, prev.accu)],
+        ['altitude', diff(geo.alti, prev.alti)],
+        ['heading', diff(geo.head, prev.head)],
+        ['speed (m/s)', diff(geo.speed, prev.speed)],
+        ['elapsed', `${Math.round((geo.ts - prev.ts) / 60000)} min`]
+      ]);
+    }
+    localStorage.setItem('prev_geo', JSON.stringify(geo));
+  } catch (e) { /* storage blocked or corrupted: skip deltas */ }
+}
+
+if (navigator.geolocation) {
+  navigator.geolocation.getCurrentPosition(showPosition,
+    err => $('position').textContent = 'Geolocation unavailable: ' + err.message,
+    { enableHighAccuracy: true, timeout: 10000 });
+} else {
+  $('position').textContent = 'Geolocation not supported';
+}
+
+// ---------- Motion sensors ----------
+// Writes at most once per animation frame instead of at ~60 Hz.
+const throttled = (id, build) => {
+  let last, queued = false;
+  return e => {
+    last = e;
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; $(id).textContent = build(last); });
+  };
+};
+
+const onMotion = throttled('acceleration', e => {
+  const a = e.accelerationIncludingGravity;
+  return a && a.x != null
+    ? `Accelerometer/motion:\n x-axis: ${a.x}\n y-axis: ${a.y}\n z-axis: ${a.z}`
+    : 'Accelerometer/motion: no data (device has no sensor?)';
+});
+
+const onOrientation = throttled('orientation', e =>
+  e.alpha == null && e.beta == null && e.gamma == null
+    ? 'Magnetometer/orientation: no data (device has no sensor?)'
+    : `Magnetometer/orientation:\n is absolute:   ${e.absolute}` +
+      `\n alpha; z-axis: ${e.alpha} (screen normal axis)` +
+      `\n beta;  x-axis: ${e.beta} (screen short axis)` +
+      `\n gamma; y-axis: ${e.gamma} (screen long axis)`);
+
+function startMotion() {
+  if (window.DeviceMotionEvent) addEventListener('devicemotion', onMotion);
+  else $('acceleration').textContent = 'DeviceMotionEvent is not supported';
+  if (window.DeviceOrientationEvent) addEventListener('deviceorientation', onOrientation);
+  else $('orientation').textContent = 'DeviceOrientationEvent is not supported';
+}
+
+// iOS 13+ requires a permission request triggered by a user tap.
+const needsPermission = typeof DeviceMotionEvent !== 'undefined' &&
+                        typeof DeviceMotionEvent.requestPermission === 'function';
+if (needsPermission) {
+  const btn = $('motionBtn');
+  btn.hidden = false;
+  btn.onclick = async () => {
+    try {
+      const m = await DeviceMotionEvent.requestPermission();
+      if (typeof DeviceOrientationEvent.requestPermission === 'function') await DeviceOrientationEvent.requestPermission();
+      if (m === 'granted') { btn.hidden = true; startMotion(); }
+      else $('acceleration').textContent = 'Motion permission ' + m;
+    } catch (e) { $('acceleration').textContent = 'Motion permission error: ' + e.message; }
+  };
+} else {
+  startMotion();
+}
+
+// ---------- Gyroscope (Generic Sensor API, Chromium only, HTTPS) ----------
+try {
+  if (typeof Gyroscope === 'undefined') throw new Error('Gyroscope API not supported');
+  const gyro = new Gyroscope({ frequency: 30 });
+  const draw = throttled('velocity', () =>
+    `Angular velocity (rad/s):\n X-axis ${gyro.x}\n Y-axis ${gyro.y}\n Z-axis ${gyro.z}`);
+  gyro.addEventListener('reading', draw);
+  gyro.addEventListener('error', e => $('velocity').textContent = 'Cannot access gyroscope: ' + e.error.message);
+  gyro.start();
+} catch (e) {
+  $('velocity').textContent = 'Cannot access gyroscope: ' + e.message;
+}
+</script>
+</body>
+</html>
