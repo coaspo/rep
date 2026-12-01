@@ -20,6 +20,8 @@ class WebSite:
                          'webscrape' not in subdir and 'test' not in subdir and \
                           'tmp' not in file and '.pytest' not in subdir and \
                           '.venv' not in subdir:
+                        if '.venv' in subdir:
+                          print("=====", subdir, file)
                         p = subdir + '/' + file
                         file_path_structures.append([p, os.path.getmtime(p)])
         file_path_structures.sort(key=lambda x: x[0])
