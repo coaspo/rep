@@ -21,7 +21,7 @@ class WebSite:
                           'tmp' not in file and '.pytest' not in subdir and \
                           '.venv' not in subdir:
                         if '.venv' in subdir:
-                          print("=====", subdir, file)
+                          print("=====")
                         p = subdir + '/' + file
                         file_path_structures.append([p, os.path.getmtime(p)])
         file_path_structures.sort(key=lambda x: x[0])
@@ -55,7 +55,8 @@ class WebSite:
             file_paths = WebSite._get_search_file_paths(target_dir)
             for file_path in file_paths:
                 if not file_path.endswith('.png')  and not  file_path.endswith('test.html') \
-                   and not 'test_' in file_path and not 'tmp' in file_path:
+                   and not 'test_' in file_path and not 'tmp' in file_path\
+                    and '.pytest' not in file_path and  '.venv' not in file_path:
                     # if file_path.endswith('.html') or file_path.endswith('.txt'):
                     page = WebPage(file_path)
                     total_kb_size += page.kb_size
