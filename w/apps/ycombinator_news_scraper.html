@@ -60,12 +60,36 @@ function showStories() {                                  // sorted links, then 
   $('out').replaceChildren();
   sortedStories().forEach(story =>
     show(`${story.points} pts `, link(story.title, story.href), ' (', link(`${story.comments} comments`, HN + story.id), ')'));
-  problems.forEach(({ color, parts }) => show(...parts).style.color = color);
+  problems.forEach(({ color, text, url }) => show(...(url ? [text, link('open this URL to test', url)] : [text])).style.color = color);
 }
 
 const escapeHtml = text => text.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const yearMonth = ms => { const d = new Date(ms); return `${String(d.getFullYear()).slice(2)}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
 
+
+// Keep results in sessionStorage so a reload (e.g. the browser discarding the tab in the background) does not lose them
+const STORE_KEY = 'hn-scraper-state';
+function save(finished) {
+  try {
+    sessionStorage.setItem(STORE_KEY, JSON.stringify({
+      stories: [...stories.values()], problems, finished, fileName,
+      status: $('status').textContent,
+      from: $('from').value, to: $('to').value, min: $('min').value }));
+  } catch {}
+}
+function restore() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(STORE_KEY) || 'null');
+    if (!saved || !saved.stories.length && !saved.problems.length) return;
+    saved.stories.forEach(story => stories.set(story.href, story));
+    problems.push(...saved.problems);
+    fileName = saved.fileName || '';
+    for (const id of ['from', 'to']) if ([...$(id).options].some(o => o.value === saved[id])) $(id).value = saved[id];
+    $('min').value = saved.min;
+    showStories();
+    $('status').textContent = saved.finished ? saved.status : `Interrupted (page reloaded): ${stories.size} stories so far`;
+  } catch {}
+}
 
 async function getJSON(url) {
   const response = await fetch(url);
@@ -101,17 +125,20 @@ async function scrape() {
     try {
       const { hits, nbHits } = await getJSONWithRetry(url);
       hits.forEach(collect);
-      if (nbHits > hits.length) problems.push({ color: '#b60', parts: [`${label}: only ${hits.length} of ${nbHits} stories shown`] });
+      if (nbHits > hits.length) problems.push({ color: '#b60', text: `${label}: only ${hits.length} of ${nbHits} stories shown` });
     } catch (error) {
-      if (!stopped) problems.push({ color: '#b00', parts: [`${label}: failed (${error.message}) `, link('open this URL to test', url)] });
+      if (!stopped) problems.push({ color: '#b00', text: `${label}: failed (${error.message}) `, url });
     }
+    save(false);
     await sleep(DELAY_MS);
   }
   showStories();
   $('status').textContent = `${stopped ? 'Stopped' : 'Done'}: ${stories.size} stories`;
+  save(true);
   controls.forEach(c => c.disabled = false);
 }
 
+restore();
 $('go').addEventListener('click', scrape);
 addEventListener('keydown', event => { if (event.key === 'Escape') stopped = true; });
 </script>

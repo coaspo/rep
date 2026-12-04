@@ -2,25 +2,30 @@
 <html lang="en">
 
 <head>
-  <meta name="viewport" content="width=device-width, initial-scale=1 charset=utf-8">
-   <link rel="icon" href="../a.png">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Night sky</title>
+  <link rel="icon" href="../a.png">
   <style>
     .parent {
       position: absolute;
-      top: 0px;
+      top: 0;
       left: 295px;
     }
 
     .cntrl {
       position: absolute;
-      top: 0px;
+      top: 0;
       left: 10px;
+      width: 280px;
+      font-family: monospace;
+      font-size: 18px;
     }
 
     .parent2 {
       position: absolute;
       top: 530px;
-      left: 5px;
+      left: 15px;
     }
 
     .image1 {
@@ -30,75 +35,97 @@
       border-radius: 50%;
     }
 
+    .backCanvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+    }
+
+    #stars2 {
+      display: none;
+    }
+
+    #starWindow {
+      display: block;
+    }
+
+    #date {
+      color: blue;
+      font-size: 16px;
+      margin: 1em 0 0.5em;
+    }
+
+    .sun-times {
+      margin-bottom: 0.5em;
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin: 6px 0;
+    }
+
+    .row .label {
+      width: 4.5em;
+    }
+
     button {
       font-size: 18px;
       width: 40px;
       text-align: center;
-      margin: -5px;
+      touch-action: none; /* keep touch-hold from scrolling/zooming */
     }
 
-    .backCanvas {
-      position: absolute;
-      top: 0px;
-      left: 0px;
-      background-color: rgba(0, 0, 0, 0);
+    nav a {
+      display: block;
+      margin: 4px 0;
     }
 
-    .backCanvas2 {
-      position: absolute;
-      top: 0px;
-      left: 0px;
-      background-color: rgba(100, 0, 0, 0);
-    }
-
-    div {
-      display: inline;
-    }
-  </style>
-  <title>Night sky</title>
-  <link rel='icon' type='image/png' rel='noopener' target='_blank' href='../../ε.png'></head>
+   </style>
 </head>
 
 <body>
   <div class="parent">
-    <img class="image1" src="./sky-stars.jpg" id="stars" onclick="nextHour(1);" alt="sky-stars.jpg" />
+    <img class="image1" src="./sky-stars.svg" id="stars" alt="Northern sky star chart; click to advance one hour" />
     <canvas class="backCanvas" id="backgrd" width="525" height="525"></canvas>
   </div>
 
   <div class="cntrl">
-    <br>
-    <pre style="font-size: 18px;"> <span style="color:blue;  width: 1550px; font-size: 16px;" id="date"></span>
-
-  <span id="sunrisea"  style="font-size: 18px;">aaa</span>   <span id="sunseta"  style="font-size: 18px;">bbb</span>                                                            <div id="sunrise">1111111</div>
-
-
-  Month  <button onmousedown="startWorker('month',1);" onmouseup="stopWorker();">+</button>   <button onmousedown="startWorker('month',-1);" onmouseup="stopWorker();">-</button>                                                             <div id="sunset"></div>
-
-  Day    <button onmousedown="startWorker('day',1);" onmouseup="stopWorker();">+</button>   <button onmousedown="startWorker('day',-1);" onmouseup="stopWorker();">-</button>                                                             <div id="line4">4</div>
-
-  Hour   <button onmousedown="startWorker('hour',1);" onmouseup="stopWorker();">+</button>   <button onmousedown="startWorker('hour',-1);" onmouseup="stopWorker();">-</button>                                                             <div id="line5">5</div>
-
-  Minute <button onmousedown="startWorker('minute',1);" onmouseup="stopWorker();">+</button>   <button onmousedown="startWorker('minute',-1);" onmouseup="stopWorker();">-</button>                                                             <div id="line6">6</div>
-
-                                                                               <div id="line7">7</div>
-  <a href="https://skyandtelescope.org/interactive-sky-chart/">sky and telescope</a>                                                            <div id="line8">8</div>
-
-  <a href="https://www.darkskymap.com/">dark sky</a>
-  <a href="https://stellarium-web.org/">Star map</a>
-<span style="font-size: 128px">🚧</span>
-</pre>
-    <div class="parent2">
-      <img class="image2" src="./sky-stars-equator.jpg" id="stars2" alt="sky-stars-equator.jpg" />
-      <canvas class="backCanvas2" id="backgrd2" width="1104" height="375"></canvas>
-      <canvas id="starWindow" width="1104" height="375"></canvas>
+    <div id="date"></div>
+    <div class="sun-times">
+      <div id="sunrise"></div>
+      <div id="sunset"></div>
     </div>
 
+    <div class="row"><span class="label">Month</span>
+      <button data-unit="month" data-step="1" aria-label="Next month">+</button>
+      <button data-unit="month" data-step="-1" aria-label="Previous month">−</button></div>
+    <div class="row"><span class="label">Day</span>
+      <button data-unit="day" data-step="1" aria-label="Next day">+</button>
+      <button data-unit="day" data-step="-1" aria-label="Previous day">−</button></div>
+    <div class="row"><span class="label">Hour</span>
+      <button data-unit="hour" data-step="1" aria-label="Next hour">+</button>
+      <button data-unit="hour" data-step="-1" aria-label="Previous hour">−</button></div>
+    <div class="row"><span class="label">Minute</span>
+      <button data-unit="minute" data-step="1" aria-label="Next minute">+</button>
+      <button data-unit="minute" data-step="-1" aria-label="Previous minute">−</button></div>
 
+    <nav>
+      <a href="https://skyandtelescope.org/interactive-sky-chart/" target="_blank" rel="noopener">sky and telescope</a>
+      <a href="https://www.darkskymap.com/" target="_blank" rel="noopener">dark sky</a>
+      <a href="https://stellarium-web.org/" target="_blank" rel="noopener">Star map</a>
+    </nav>
+  </div>
 
-    <script src="sky.js"></script>
-    <script src="tides-moon.js"></script>
-    <script src="main.js"></script>
+  <div class="parent2">
+    <img class="image2" src="./sky-stars-equator.svg" id="stars2" alt="Equatorial star map with the ecliptic" />
+    <canvas class="backCanvas" id="backgrd2" width="1104" height="375"></canvas>
+    <canvas id="starWindow" width="1104" height="375"></canvas>
+  </div>
 
+  <script src="sky.js"></script>
+  <script src="main.js"></script>
 </body>
 
 </html>

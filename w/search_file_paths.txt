@@ -10,8 +10,6 @@ apps/compare-cultures.html
 apps/email-AI-app/get-pip.html
 apps/email-AI-app/readme.txt
 apps/email-AI-app/templates/index.html
-apps/gps/position.html
-apps/gps/position_test.html
 apps/gps_tracker.html
 apps/greek_words_flash_cards/12_ancient_greek_words.html
 apps/greek_words_flash_cards/tricky_translations.html
@@ -20,6 +18,7 @@ apps/greek_words_flash_cards/λέξεις_102.html
 apps/greek_words_flash_cards/λέξεις_απο_βιβλια.html
 apps/list-system-attributes.html
 apps/night-sky/sky.html
+apps/reaction_time_test.html
 apps/relax-breathing.html
 apps/reputable_web_sites.html
 apps/speach-to-text.html

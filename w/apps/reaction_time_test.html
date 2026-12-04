@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Reaction Time</title>
+</head>
+<body style="margin:0;padding:8px;box-sizing:border-box;height:100vh;display:flex;flex-direction:column;font-family:sans-serif;transition:background-color 0.05s;">
+  <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-shrink:0;">
+    <button id="resetBtn">Reset</button>
+    <button id="goBtn">Go</button>
+    <label for="intervalInp">interval [sec]</label>
+    <input id="intervalInp" type="number" value="5" min="0" step="0.5" style="width:50px;">
+    <button id="clearBtn">Clear storage</button>
+    <span>Press space bar on red</span>
+  </div>
+  <div style="flex:1;display:flex;flex-direction:column;gap:8px;min-height:0;">
+    <canvas id="topCanvas" style="flex:1;width:100%;border:1px solid #000;background:#fff;"></canvas>
+    <canvas id="botCanvas" style="flex:1;width:100%;border:1px solid #000;background:#fff;"></canvas>
+  </div>
+
+<script>
+const KEY = 'rt_first_clicks';
+const THIRTY_MIN_MS = 30 * 60 * 1000;
+let sessionData = [];
+let t0 = null, redStart = null, preDelayTimer = null, waitTimer = null, redTimer = null, isRed = false;
+
+const body = document.body;
+const topC = document.getElementById('topCanvas');
+const botC = document.getElementById('botCanvas');
+const intervalInp = document.getElementById('intervalInp');
+
+const getStored = () => JSON.parse(localStorage.getItem(KEY) || '[]');
+const saveStoredIfEligible = (rt, nowEpochMs) => {
+  const data = getStored();
+  const lastEntry = data[data.length - 1];
+  if (lastEntry && typeof lastEntry.epochMs === 'number' && (nowEpochMs - lastEntry.epochMs) < THIRTY_MIN_MS) {
+    return;
+  }
+  data.push({
+    rt: Math.round(rt),
+    epochMs: nowEpochMs,
+    ts: new Date(nowEpochMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+  });
+  localStorage.setItem(KEY, JSON.stringify(data));
+};
+
+function clearTimers() {
+  clearTimeout(preDelayTimer);
+  clearTimeout(waitTimer);
+  clearTimeout(redTimer);
+  isRed = false;
+  body.style.backgroundColor = '';
+}
+
+function recordReaction() {
+  if (!isRed) return;
+  const nowPerf = performance.now();
+  const nowEpoch = Date.now();
+  const rt = nowPerf - redStart;
+  const elapsedSec = t0 === null ? 0 : (nowPerf - t0) / 1000;
+  clearTimers();
+  sessionData.push({ t: elapsedSec, rt });
+  saveStoredIfEligible(rt, nowEpoch);
+  draw();
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.code === 'Space' || e.key === ' ') {
+    if (document.activeElement && document.activeElement.tagName === 'BUTTON') {
+      e.preventDefault();
+    }
+    if (!e.repeat) {
+      recordReaction();
+    }
+  }
+});
+
+document.getElementById('goBtn').onclick = () => {
+  clearTimers();
+  preDelayTimer = setTimeout(() => {
+    if (t0 === null) t0 = performance.now();
+    const maxMs = Math.max(0, (parseFloat(intervalInp.value) || 0) * 1000);
+    waitTimer = setTimeout(() => {
+      isRed = true;
+      redStart = performance.now();
+      body.style.backgroundColor = 'red';
+      redTimer = setTimeout(() => {
+        isRed = false;
+        body.style.backgroundColor = '';
+      }, 1000);
+    }, Math.random() * maxMs);
+  }, 2000);
+};
+
+document.getElementById('resetBtn').onclick = () => {
+  clearTimers();
+  sessionData = [];
+  t0 = null;
+  draw();
+};
+
+document.getElementById('clearBtn').onclick = () => {
+  localStorage.removeItem(KEY);
+  draw();
+};
+
+function draw() {
+  drawTop();
+  drawBot();
+}
+
+function drawTop() {
+  const ctx = topC.getContext('2d');
+  const w = topC.width = topC.clientWidth;
+  const h = topC.height = topC.clientHeight;
+  const pad = { l: 45, r: 15, t: 22, b: 25 };
+  const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+
+  const rawMax = sessionData.length ? Math.max(...sessionData.map(d => d.rt)) : 300;
+  const maxY = Math.max(50, Math.ceil((rawMax * 1.1) / 50) * 50);
+
+  ctx.clearRect(0, 0, w, h);
+  ctx.font = '12px sans-serif';
+  ctx.fillStyle = '#000';
+  ctx.fillText(`Consecutive clicks (X: 0-60s, Y: autoscale 0-${maxY}ms)`, pad.l, 14);
+
+  ctx.beginPath();
+  ctx.moveTo(pad.l, pad.t);
+  ctx.lineTo(pad.l, h - pad.b);
+  ctx.lineTo(w - pad.r, h - pad.b);
+  ctx.stroke();
+
+  const yTicks = 6;
+  for (let i = 0; i <= yTicks; i++) {
+    const val = Math.round((maxY / yTicks) * i);
+    const py = h - pad.b - (val / maxY) * ph;
+    ctx.fillText(val, 6, py + 4);
+    ctx.beginPath(); ctx.moveTo(pad.l - 3, py); ctx.lineTo(pad.l, py); ctx.stroke();
+  }
+
+  for (let x = 0; x <= 60; x += 10) {
+    const px = pad.l + (x / 60) * pw;
+    ctx.fillText(x + 's', px - 8, h - 8);
+    ctx.beginPath(); ctx.moveTo(px, h - pad.b); ctx.lineTo(px, h - pad.b + 3); ctx.stroke();
+  }
+
+  ctx.fillStyle = 'blue';
+  sessionData.forEach(pt => {
+    const px = pad.l + (Math.min(Math.max(pt.t, 0), 60) / 60) * pw;
+    const py = h - pad.b - (Math.min(Math.max(pt.rt, 0), maxY) / maxY) * ph;
+    ctx.beginPath(); ctx.arc(px, py, 3.5, 0, Math.PI * 2); ctx.fill();
+  });
+}
+
+function drawBot() {
+  const ctx = botC.getContext('2d');
+  const w = botC.width = botC.clientWidth;
+  const h = botC.height = botC.clientHeight;
+  const pad = { l: 45, r: 15, t: 22, b: 28 };
+  const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+  const data = getStored();
+
+  ctx.clearRect(0, 0, w, h);
+  ctx.font = '12px sans-serif';
+  ctx.fillStyle = '#000';
+  ctx.fillText('First click (ms)', pad.l, 14);
+
+  ctx.beginPath();
+  ctx.moveTo(pad.l, pad.t);
+  ctx.lineTo(pad.l, h - pad.b);
+  ctx.lineTo(w - pad.r, h - pad.b);
+  ctx.stroke();
+
+  const maxY = Math.max(300, ...data.map(d => d.rt));
+  for (let i = 0; i <= 3; i++) {
+    const val = Math.round((maxY / 3) * i);
+    const py = h - pad.b - (val / maxY) * ph;
+    ctx.fillText(val, 8, py + 4);
+  }
+
+  if (!data.length) return;
+  const slotW = pw / data.length;
+  const barW = Math.min(40, slotW * 0.6);
+
+  data.forEach((d, i) => {
+    const bh = (d.rt / maxY) * ph;
+    const bx = pad.l + i * slotW + (slotW - barW) / 2;
+    const by = h - pad.b - bh;
+    ctx.fillStyle = 'steelblue';
+    ctx.fillRect(bx, by, barW, bh);
+    ctx.fillStyle = '#000';
+    ctx.fillText(d.rt, bx, by - 3);
+    ctx.fillText(d.ts, bx, h - 10);
+  });
+}
+
+window.onresize = draw;
+draw();
+</script>
+</body>
+</html>

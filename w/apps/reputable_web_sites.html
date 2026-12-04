@@ -1,255 +1,266 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-    <title>Reputable web sites</title>
-     <link rel="icon" href="../a.png">
-<style>
-  body {
-    margin: 0;
-    padding: 0;
-  }
-  .button-container {
-    display: flex;
-
-  }
-  .button {
-    background-color: beige;
-    flex: 1;
-    text-align: center;
-    padding: 3px;
-    cursor: pointer;
-    transition: background-color 0.3s;
-    font-size: 24px;
-  }
-  .button:hover {
-    background-color: khaki
-  }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="../a.png">
+  <title>Reputable web sites</title>
+  <style>
+    body { margin: 0; font-family: sans-serif; }
+    .bar { display: flex; }
+    .bar > * { flex: 1; padding: 3px; font-size: 24px; border: 0; background: beige; cursor: pointer; transition: background-color 0.3s; }
+    .bar > :hover { background: khaki; }
+    #category { flex: 2; font-size: 18px; }
+    table { border-collapse: collapse; margin: 0 8px; }
+    td { padding: 4px 8px; vertical-align: top; border-bottom: 1px solid #eee; }
+    td:not(:nth-child(2)):not(:last-child) { color: #666; }   /* number, category and country in grey */
+  </style>
 </head>
 <body>
+  <div class="bar">
+    <select id="category" aria-label="Category"></select>
+    <button id="next" title="Next 7" aria-label="Next 7">&#11015;&#65039;</button>
+    <button id="prev" title="Previous 7" aria-label="Previous 7">&#11014;&#65039;</button>
+    <button id="random">Random</button>
+    <button id="all">All</button>
+  </div>
+  <div id="range" style="margin:6px 8px;color:#555"></div>
+  <table id="list"></table>
 
-<div class="button-container">
-  <button class="button" onclick="displayUrl(di=1)" >⬇️</button>
-  <button class="button" onclick="displayUrl(di=-1)">⬆️</button>
-  <button class="button" onclick="displayRandomUrl()">Random</button>
-  <button class="button" onclick="displayAllUrls()">All</button>
-</div>
-<br>
-   <div id="url"> </div>
+<script>
+const CATEGORIES = ['General news', 'Politics and policy', 'Business and finance', 'Technology', 'Science and health', 'Entertainment', 'Games', 'Culture and lifestyle', 'Travel and geography', 'Fact-checking and media', 'Advocacy and NGOs', 'Reference and data', 'Greek'];
+const ALL = 'All';                                    // menu choice that shows every category
+const MENU = [ALL, ...CATEGORIES];
+const DEFAULT_CATEGORY = 'Science and health';
+const PAGE_SIZE = 7;
 
+// One link per line: <a href="address">name</a><!--category|country|description-->
+const LINKS = `
+<a href="https://abcnews.go.com/">ABC News</a><!--General news|US|News division of the ABC television network; covers national and world news.-->
+<a href="https://www.afp.com/en">Agence France-Presse</a><!--General news|France|International news agency (wire service) based in Paris, supplying text, photo and video to media worldwide.-->
+<a href="https://www.aljazeera.com/">Al Jazeera</a><!--General news|Qatar|International news network funded by the Qatari state; the English site covers world news with a focus on the Middle East.-->
+<a href="https://www.amnesty.org/en/">Amnesty International</a><!--Advocacy and NGOs|International|Human rights organisation with its secretariat in London; publishes research reports and runs campaigns.-->
+<a href="https://www.adl.org/">Anti-Defamation League</a><!--Advocacy and NGOs|US|US organisation that works against antisemitism and other bigotry; publishes research on hate and extremism.-->
+<a href="https://www.aon.com/en/">Aon</a><!--Business and finance|International|Global professional services firm in insurance, reinsurance and risk consulting; the site publishes business research and insights.-->
+<a href="https://arstechnica.com/">Ars Technica</a><!--Technology|US|Technology news and analysis site known for in-depth reviews and coverage of IT, science, policy and gaming.-->
+<a href="https://apnews.com/">Associated Press</a><!--General news|US|Not-for-profit news cooperative and wire service that supplies news to media worldwide.-->
+<a href="https://www.atlasobscura.com/">Atlas Obscura</a><!--Travel and geography|US|Online guide to unusual and little-known places, with articles on history, food and curiosities.-->
+<a href="https://www.axios.com/">Axios</a><!--General news|US|News site known for short, bulleted articles on politics, business, technology and media.-->
+<a href="https://www.bbc.com/">BBC</a><!--General news|UK|UK public-service broadcaster funded mainly by the licence fee; covers national and world news.-->
+<a href="https://www.behindthevoiceactors.com/">Behind the Voice Actors</a><!--Entertainment|US|Database of voice actors and the characters they play in animation, video games and dubbed films.-->
+<a href="https://www.bellingcat.com/">Bellingcat</a><!--Fact-checking and media|Netherlands|Investigative group that uses open-source evidence and social media to verify events and expose wrongdoing.-->
+<a href="https://www.bloomberg.com/">Bloomberg</a><!--Business and finance|US|Business and financial news and data service; much of its content requires a subscription.-->
+<a href="https://www.burkespeerage.com/">Burke's Peerage</a><!--Reference and data|UK|Reference publisher of genealogy for British and Irish aristocracy and landed gentry.-->
+<a href="https://www.buzzfeednews.com/">BuzzFeed News</a><!--General news|US|Former news division of BuzzFeed, shut down in 2023; older reporting may remain online.-->
+<a href="https://www.car.gr/">car.gr</a><!--Greek|Greece|leading classifieds site for new and used cars and other vehicles-->
+<a href="https://climatefeedback.org/">Climate Feedback</a><!--Science and health|International|Network of scientists who review the accuracy of climate change coverage in the media.-->
+<a href="https://www.cnet.com/">CNET</a><!--Technology|US|Technology news, product reviews and buying guides for consumer electronics and software.-->
+<a href="https://www.cnn.com/">CNN</a><!--General news|US|US cable news network; its site covers breaking news, politics and world affairs.-->
+<a href="https://www.codastory.com/">Coda Story</a><!--General news|US|Nonprofit news outlet based in New York with an office in Tbilisi; reports on the roots of global crises, authoritarianism and disinformation.-->
+<a href="https://www.commonsensemedia.org/">Common Sense Media</a><!--Entertainment|US|Nonprofit that rates movies, TV, games, apps and books by age suitability for children and families.-->
+<a href="https://deadline.com/">Deadline Hollywood</a><!--Entertainment|US|Trade news site on the film and television industry: deals, box office and awards.-->
+<a href="https://debretts.com/">Debrett's</a><!--Culture and lifestyle|UK|British guide to etiquette, manners and style, also known for reference works on the peerage.-->
+<a href="https://www.spiegel.de/international/">Der Spiegel</a><!--General news|Germany|English-language edition of the German news magazine, known for investigative reporting.-->
+<a href="https://www.deseret.com/">Deseret News</a><!--General news|US|Utah newspaper owned by the Church of Jesus Christ of Latter-day Saints; covers Utah, the western US, family and faith.-->
+<a href="https://www.dw.com/en">Deutsche Welle</a><!--General news|Germany|German publicly funded international broadcaster; news in English and many other languages.-->
+<a href="https://www.digitalspy.com/">Digital Spy</a><!--Entertainment|UK|UK entertainment site covering TV, film, music and celebrity news.-->
+<a href="https://www.iranicaonline.org/">Encyclopædia Iranica</a><!--Reference and data|US|Scholarly English-language encyclopedia of Iranian history, culture and languages, founded at Columbia University.-->
+<a href="https://www.engadget.com/">Engadget</a><!--Technology|US|Consumer technology news, reviews and buying guides.-->
+<a href="https://ew.com/">Entertainment Weekly</a><!--Entertainment|US|Entertainment magazine and site covering TV, movies, music and books.-->
+<a href="https://www.ft.com/">Financial Times</a><!--Business and finance|UK|London-based international business and economics newspaper; most articles are behind a paywall.-->
+<a href="https://www.forbes.com/">Forbes</a><!--Business and finance|US|US business magazine known for lists such as billionaire and company rankings.-->
+<a href="https://www.gamedeveloper.com/">Game Developer</a><!--Games|US|Trade site, formerly Gamasutra, with industry news and articles on video game design, programming and business.-->
+<a href="https://wyborcza.pl/">Gazeta Wyborcza</a><!--General news|Poland|Major Polish daily newspaper founded in 1989; covers Polish and world news in Polish.-->
+<a href="https://gizmodo.com/">Gizmodo</a><!--Technology|US|Technology and science site covering gadgets, internet culture and science.-->
+<a href="https://aade.gr/">aade.gr</a><!--Greek|Greece|tax authority portal for tax filing and government e-services-->
+<a href="https://www.in.gr/">in.gr</a><!--Greek|Greece|national and world news-->
+<a href="https://www.lifo.gr/">LiFO</a><!--Greek|Greece|news and lifestyle: Athens, culture, food and society-->
+<a href="https://www.meteo.gr/">meteo.gr</a><!--Greek|Greece|weather forecasting by the National Observatory of Athens-->
+<a href="https://www.news247.gr/">News247</a><!--Greek|Greece|national and world news-->
+<a href="https://www.newsbomb.gr/">Newsbomb</a><!--Greek|Greece|national and international news-->
+<a href="https://www.newsit.gr/">Newsit</a><!--Greek|Greece|national and international news-->
+<a href="https://www.protothema.gr/">Proto Thema</a><!--Greek|Greece|news site of the Proto Thema newspaper, one of the most visited in Greece-->
+<a href="https://www.skai.gr/">SKAI</a><!--Greek|Greece|news site of the SKAI TV and radio network-->
+<a href="https://www.skroutz.gr/">Skroutz</a><!--Greek|Greece|price comparison and online shopping marketplace-->
+<a href="https://www.capital.gr/">capital.gr</a><!--Greek|Greece|business and finance news-->
+<a href="https://www.gazzetta.gr/">Gazzetta</a><!--Greek|Greece|sports news covering football, basketball and other sports-->
+<a href="https://akispetretzikis.com/">Akis Petretzikis</a><!--Greek|Greece|recipes and cooking videos by the Greek chef Akis Petretzikis-->
+<a href="https://www.iefimerida.gr/">iefimerida</a><!--Greek|Greece|national and international news-->
+<a href="https://www.newsbeast.gr/">Newsbeast</a><!--Greek|Greece|national and international news-->
+<a href="https://www.nbg.gr/">National Bank of Greece</a><!--Greek|Greece|one of the four largest Greek banks, with online banking-->
+<a href="https://www.piraeusbank.gr/">Piraeus Bank</a><!--Greek|Greece|one of the four largest Greek banks, with online banking-->
+<a href="https://www.sport-fm.gr/">Sport-FM</a><!--Greek|Greece|sports news site of the Sport FM radio station-->
+<a href="https://www.vrisko.gr/">Vrisko</a><!--Greek|Greece|business directory and map search-->
+<a href="https://www.usgs.gov/tools/geographic-names-information-system-gnis">USGS Geographic Names (GNIS)</a><!--Reference and data|US|Official US government database of geographic place names, kept by the US Geological Survey.-->
+<a href="https://www.gq.com/">GQ</a><!--Culture and lifestyle|US|Men's magazine covering fashion, grooming, culture and politics.-->
+<a href="https://www.haaretz.com/">Haaretz</a><!--General news|Israel|Israeli daily newspaper with an English edition covering Israel and the Middle East.-->
+<a href="https://www.huffpost.com/">HuffPost</a><!--General news|US|US news and opinion site covering politics, culture and lifestyle.-->
+<a href="https://www.idolator.com/">Idolator</a><!--Entertainment|US|Pop music blog launched in 2006; covers new releases and pop news (check the site for recent activity).-->
+<a href="https://www.ign.com/">IGN</a><!--Games|US|Video game news, reviews and guides, also covering film, TV and comics.-->
+<a href="https://www.businessinsider.com/culture">Business Insider (culture)</a><!--Culture and lifestyle|US|Culture section of Business Insider, a US business and news site; covers entertainment, trends and lifestyle.-->
+<a href="https://www.poynter.org/ifcn/">International Fact-Checking Network</a><!--Fact-checking and media|US|Unit of the Poynter Institute that sets a code of principles and certifies fact-checking organisations worldwide.-->
+<a href="https://www.ipsnews.net/">Inter Press Service</a><!--General news|International|News agency focused on development, human rights and global south issues, including United Nations coverage.-->
+<a href="https://jacobin.com/">Jacobin</a><!--Politics and policy|US|US magazine that describes itself as socialist; covers politics, economics and culture.-->
+<a href="https://jamanetwork.com/">JAMA</a><!--Science and health|US|Journal network of the American Medical Association publishing peer-reviewed medical research and clinical articles.-->
+<a href="https://www.kirkusreviews.com/">Kirkus Reviews</a><!--Entertainment|US|Book review service that publishes pre-publication reviews for readers, libraries and publishers.-->
+<a href="https://www.kommersant.ru/">Kommersant</a><!--General news|Russia|Major Russian daily newspaper with a business focus; the site is in Russian.-->
+<a href="https://mondediplo.com/">Le Monde diplomatique</a><!--Politics and policy|France|Monthly magazine on international politics and economics, published in many languages.-->
+<a href="https://www.latimes.com/">Los Angeles Times</a><!--General news|US|Major Los Angeles daily newspaper covering California, national and world news.-->
+<a href="https://mg.co.za/">Mail &amp; Guardian</a><!--General news|South Africa|South African weekly newspaper and site known for investigative reporting and politics coverage.-->
+<a href="https://www.metacritic.com/">Metacritic</a><!--Entertainment|US|Review aggregator that combines critics' scores for movies, TV, games and music into a single rating.-->
+<a href="https://www.motherjones.com/">Mother Jones</a><!--Politics and policy|US|US nonprofit magazine known for investigative reporting on politics, the environment and culture.-->
+<a href="https://www.msnbc.com/">MS NOW (formerly MSNBC)</a><!--General news|US|US cable news channel and site; renamed from MSNBC to MS NOW in November 2025 after splitting from NBCUniversal.-->
+<a href="https://www.nationalgeographic.com/">National Geographic</a><!--Science and health|US|Magazine and media brand covering science, nature, exploration and world cultures.-->
+<a href="https://www.nbcnews.com/">NBC News</a><!--General news|US|News division of NBC; covers national and world news online and on television.-->
+<a href="https://www.newslaundry.com/">Newslaundry</a><!--General news|India|Indian independent news and media-criticism site, supported largely by subscribers.-->
+<a href="https://www.newsweek.com/">Newsweek</a><!--General news|US|US news magazine and site covering politics, world affairs and culture.-->
+<a href="https://nymag.com/">New York Magazine</a><!--Culture and lifestyle|US|Magazine and site covering New York City, politics, culture and lifestyle.-->
+<a href="https://www.nydailynews.com/">New York Daily News</a><!--General news|US|New York City tabloid newspaper with local news, crime, sports and entertainment.-->
+<a href="https://www.nme.com/">NME</a><!--Entertainment|UK|UK music magazine and site (formerly New Musical Express) covering music, film and TV.-->
+<a href="https://www.npr.org/">NPR</a><!--General news|US|US nonprofit public radio network; its site covers news, politics, arts and science.-->
+<a href="https://people.com/">People</a><!--Entertainment|US|US celebrity and human-interest magazine and site.-->
+<a href="https://www.youtube.com/@PeopleMakeGames">People Make Games</a><!--Games|International|YouTube channel producing investigative and documentary videos about the video game industry.-->
+<a href="https://www.pewresearch.org/">Pew Research Center</a><!--Reference and data|US|Nonpartisan US research organisation that publishes public-opinion polls and social-science studies.-->
+<a href="https://www.politico.com/">Politico</a><!--Politics and policy|US|News organisation covering US politics and policy, with European and international coverage.-->
+<a href="https://www.politifact.com/">PolitiFact</a><!--Fact-checking and media|US|Fact-checking site run by the Poynter Institute that rates political claims on its Truth-O-Meter.-->
+<a href="https://www.polygon.com/">Polygon</a><!--Games|US|Video game news, reviews and guides, with coverage of games culture.-->
+<a href="https://www.propublica.org/">ProPublica</a><!--General news|US|Nonprofit newsroom producing investigative journalism in the public interest.-->
+<a href="https://qz.com/">Quartz</a><!--Business and finance|US|Business news site aimed at a global audience; covers the economy, technology and work.-->
+<a href="https://www.rfa.org/english">Radio Free Asia</a><!--General news|US|US-funded nonprofit news service reporting in Asian languages; cut most staff and programming in 2025 amid a funding dispute (status may have changed).-->
+<a href="https://www.rappler.com/">Rappler</a><!--General news|Philippines|Philippine online news site co-founded by Maria Ressa; known for investigative reporting.-->
+<a href="https://reason.com/">Reason</a><!--Politics and policy|US|US magazine with a libertarian outlook covering politics, policy and culture.-->
+<a href="https://religionnews.com/">Religion News Service</a><!--General news|US|News agency covering religion, spirituality and public life.-->
+<a href="https://www.reuters.com/">Reuters</a><!--General news|International|International news agency (wire service) supplying news, video and data to media worldwide.-->
+<a href="https://www.rollingstone.com/">Rolling Stone</a><!--Entertainment|US|US music magazine that also covers film, politics and culture.-->
+<a href="https://www.rottentomatoes.com/">Rotten Tomatoes</a><!--Entertainment|US|Review aggregator showing the share of critics' reviews that are positive for films and TV.-->
+<a href="https://www.rte.ie/">RTÉ</a><!--General news|Ireland|Ireland's national public broadcaster; covers Irish and international news.-->
+<a href="https://sciencebasedmedicine.org/">Science-Based Medicine</a><!--Science and health|US|Blog by physicians and scientists evaluating medical claims, alternative medicine and health policy.-->
+<a href="https://www.scientificamerican.com/">Scientific American</a><!--Science and health|US|Popular science magazine, published since 1845, covering science and technology news and analysis.-->
+<a href="https://www.scmp.com/">South China Morning Post</a><!--General news|Hong Kong|English-language daily based in Hong Kong covering Hong Kong, China and Asia.-->
+<a href="https://www.scotusblog.com/">SCOTUSblog</a><!--Politics and policy|US|Blog covering the US Supreme Court, with case documents and analysis.-->
+<a href="https://www.sixthtone.com/">Sixth Tone</a><!--General news|China|English-language news site on Chinese society, published by a state-owned Shanghai media group.-->
+<a href="https://news.sky.com/">Sky News</a><!--General news|UK|UK 24-hour television news channel and site covering UK and world news.-->
+<a href="https://www.snopes.com/">Snopes</a><!--Fact-checking and media|US|Fact-checking site that investigates rumours, urban legends and viral claims.-->
+<a href="https://www.splcenter.org/">Southern Poverty Law Center</a><!--Advocacy and NGOs|US|US civil rights nonprofit that tracks hate groups and extremism and brings legal cases.-->
+<a href="https://www.space.com/">Space.com</a><!--Science and health|US|Space and astronomy news, skywatching guides and coverage of missions.-->
+<a href="https://www.theage.com.au/">The Age</a><!--General news|Australia|Melbourne daily newspaper covering Victoria, Australia and the world.-->
+<a href="https://www.theatlantic.com/">The Atlantic</a><!--General news|US|US magazine of long-form journalism on politics, culture, technology and ideas.-->
+<a href="https://www.theaustralian.com.au/">The Australian</a><!--General news|Australia|Australian national daily newspaper covering politics, business and world news.-->
+<a href="https://www.avclub.com/">The A.V. Club</a><!--Entertainment|US|Pop culture site with reviews of TV, film, music, books and games.-->
+<a href="https://www.csmonitor.com/">The Christian Science Monitor</a><!--General news|US|Nonprofit news organisation published by the Church of Christ, Scientist; daily online and weekly magazine.-->
+<a href="https://theconversation.com/us">The Conversation</a><!--General news|International|Nonprofit news site publishing articles written by academics and researchers, edited by journalists.-->
+<a href="https://thediplomat.com/">The Diplomat</a><!--Politics and policy|US|Magazine covering Asia-Pacific politics, security and international affairs.-->
+<a href="https://www.economist.com/">The Economist</a><!--General news|UK|London-based weekly covering world affairs, business, finance, science and culture; mostly paywalled.-->
+<a href="https://www.theglobeandmail.com/">The Globe and Mail</a><!--General news|Canada|Canadian national daily newspaper based in Toronto.-->
+<a href="https://www.theguardian.com/us">The Guardian</a><!--General news|UK|UK newspaper with a US edition, owned by a trust and free to read, funded partly by reader contributions.-->
+<a href="https://thehill.com/">The Hill</a><!--Politics and policy|US|News site covering US Congress, the White House and politics.-->
+<a href="https://www.thehindu.com/">The Hindu</a><!--General news|India|Indian national daily newspaper, founded in 1878 and based in Chennai.-->
+<a href="https://www.hollywoodreporter.com/">The Hollywood Reporter</a><!--Entertainment|US|Trade publication covering the film, TV and entertainment industry.-->
+<a href="https://www.the-independent.com/">The Independent</a><!--General news|UK|UK news site, online-only since 2016, covering UK and world news.-->
+<a href="https://indianexpress.com/international/">The Indian Express</a><!--General news|India|Indian national daily newspaper; this link goes to its international section.-->
+<a href="https://theintercept.com/">The Intercept</a><!--Politics and policy|US|US news site known for investigative reporting on government, surveillance and national security.-->
+<a href="https://www.thejc.com/">The Jewish Chronicle</a><!--General news|UK|UK weekly newspaper serving the Jewish community, founded in 1841.-->
+<a href="https://www.themarysue.com/">The Mary Sue</a><!--Entertainment|US|Site covering geek culture: sci-fi, fantasy, comics, games and pop culture.-->
+<a href="https://www.thenation.com/">The Nation</a><!--Politics and policy|US|US weekly magazine of progressive politics and culture, founded in 1865.-->
+<a href="https://newrepublic.com/">The New Republic</a><!--Politics and policy|US|US magazine of politics, culture and ideas, founded in 1914.-->
+<a href="https://www.newyorker.com/">The New Yorker</a><!--Culture and lifestyle|US|US weekly magazine known for long-form journalism, fiction, cartoons and criticism.-->
+<a href="https://www.nytimes.com/">The New York Times</a><!--General news|US|Major US daily newspaper covering national and world news; many articles are behind a paywall.-->
+<a href="https://www.nzherald.co.nz/">The New Zealand Herald</a><!--General news|New Zealand|Auckland-based daily newspaper covering New Zealand and world news.-->
+<a href="https://www.theregister.com/">The Register</a><!--Technology|UK|UK technology news site known for its irreverent coverage of IT, enterprise and science.-->
+<a href="https://www.smh.com.au/">The Sydney Morning Herald</a><!--General news|Australia|Sydney daily newspaper, founded in 1831, covering Australia and the world.-->
+<a href="https://www.thetimes.com/">The Times</a><!--General news|UK|UK national daily newspaper (with The Sunday Times); most of the site is paywalled.-->
+<a href="https://www.theverge.com/">The Verge</a><!--Technology|US|Technology news site covering gadgets, software, the internet and culture.-->
+<a href="https://www.wsj.com/">The Wall Street Journal</a><!--Business and finance|US|US business and financial daily newspaper; most articles require a subscription.-->
+<a href="https://www.washingtonpost.com/">The Washington Post</a><!--General news|US|Washington DC daily newspaper covering US politics and world news.-->
+<a href="https://el.wikipedia.org/">Wikipedia (Greek)</a><!--Greek|Greece|Greek-language edition of the free online encyclopedia-->
+<a href="https://thewire.in/">The Wire (India)</a><!--General news|India|Indian news and analysis site covering politics, society, science and culture.-->
+<a href="https://www.thewrap.com/">TheWrap</a><!--Entertainment|US|Entertainment industry news site covering film, TV and the media business.-->
+<a href="https://time.com/">Time</a><!--General news|US|US weekly news magazine, known for its annual Person of the Year.-->
+<a href="https://torrentfreak.com/">TorrentFreak</a><!--Technology|International|News site on copyright, piracy, file sharing and online privacy.-->
+<a href="https://www.tvguide.com/">TV Guide</a><!--Entertainment|US|TV listings, streaming guides, news and reviews.-->
+<a href="https://www.usatoday.com/">USA Today</a><!--General news|US|US national daily newspaper covering news, sports and entertainment.-->
+<a href="https://www.usnews.com/">U.S. News &amp; World Report</a><!--Reference and data|US|Publisher known for rankings of colleges, hospitals, cars and places to live, alongside news.-->
+<a href="https://www.vanityfair.com/">Vanity Fair</a><!--Culture and lifestyle|US|US magazine covering culture, fashion, politics and Hollywood.-->
+<a href="https://variety.com/">Variety</a><!--Entertainment|US|Trade publication covering film, television and music business news.-->
+<a href="https://venturebeat.com/">VentureBeat</a><!--Technology|US|Technology news site covering AI, games, startups and enterprise software.-->
+<a href="https://www.vogue.com/">Vogue</a><!--Culture and lifestyle|US|Fashion and lifestyle magazine; this link is the US edition.-->
+<a href="https://www.voanews.com/">Voice of America</a><!--General news|US|US government-funded international broadcaster; the administration moved to dismantle it in 2025 and the matter has been in court (status may have changed).-->
+<a href="https://www.vox.com/">Vox</a><!--General news|US|US explanatory-journalism site covering politics, culture, science and policy.-->
+<a href="https://www.wired.com/">Wired</a><!--Technology|US|US technology magazine covering how technology affects culture, business and science.-->
+<a href="https://news.yahoo.com/">Yahoo News</a><!--General news|US|News site from Yahoo that reports its own stories and gathers articles from news agencies and publishers.-->
+<a href="https://www.zdnet.com/">ZDNet</a><!--Technology|US|Technology news for IT professionals and businesses, covering enterprise software and hardware.-->
+`;
 
-    <script>
-        // @ts-check
-        var urlsTextList = `
-<a href="https://abcnews.go.com/">ABC News</a><!--news -->
-<a href="https://www.afp.com/en">Agence France-Presse</a><!--journalism France-->
-<a href="https://www.aljazeera.com/">Al Jazeera</a><!--news  Qatar-->
-<a href="https://www.amnesty.org/en/">Amnesty International</a><!--politics-->
-<a href="https://www.adl.org/">Anti-Defamation League</a><!--politics -->
-<a href="https://www.aon.com/en/">Aon; Business Decisions </a><!--business -->
-<a href="https://arstechnica.com/">Ars Technica</a><!--technology -->
-<a href="https://apnews.com/">Associated Press</a><!--news *-->
-<a href="https://www.atlasobscura.com/">Atlas Obscura</a><!--travel -->
-<a href="https://www.axios.com/">Axios</a><!--news *-->
-<a href="https://www.bbc.com/">BBC</a><!--news *-->
-<a href="https://www.behindthevoiceactors.com/">Behind the Voice Actors</a><!--entertainment -->
-<a href="https://www.bellingcat.com/">Bellingcat investigations</a><!--politics -->
-<a href="https://www.bloomberg.com/">Bloomberg</a><!--subscription news -->
-<a href="https://www.burkespeerage.com/">Burke's historical genealogy</a><!--society -->
-<a href="https://www.buzzfeednews.com/">BuzzFeed News</a><!--entertainment -->
-<a href="https://climatefeedback.org/">Climate Feedback / climate change</a><!--environment -->
-<a href="https://www.cnet.com/">CNET </a><!--technology -->
-<a href="https://www.cnn.com/">CNN</a><!--news -->
-<a href="https://www.codastory.com/">Coda Media; ongoing crisis</a><!--commentary -->
-<a href="https://www.commonsensemedia.org/">Common Sense Media; Movie reviews</a><!--entertainment -->
-<a href="https://deadline.com/">Deadline Hollywood</a><!-- entertainment-->
-<a href="https://debretts.com/">Debrett's  British royals & etiquette</a><!--culture -->
-<a href="https://www.spiegel.de/international/">Der Spiegel</a><!--magazine *-->
-<a href="https://www.deseret.com/">Deseret News Utah/west</a><!--news culture -->
-<a href="https://www.dw.com/en">Deutsche Welle</a><!--news Germany -->
-<a href="https://www.digitalspy.com/">Digital Spy; TV/movies</a><!--entertainment -->
-<a href="https://www.iranicaonline.org/">Encyclopædia Iranica</a><!--culture -->
-<a href="https://www.engadget.com/">Engadget</a><!--technology buying guide-->
-<a href="https://ew.com/">Entertainment Weekly</a><!--entertainment -->
-<a href="https://www.ft.com/">Financial Times</a><!--news -->
-<a href="https://www.forbes.com/">Forbes</a><!--news -->
-<a href="https://www.gamedeveloper.com/">Game Developer</a><!--games -->
-<a href="https://wyborcza.pl/">Gazeta Wyborcza; Poland</a><!--news -->
-<a href="https://gizmodo.com/">Gizmodo</a><!--*magazine -->
-<a href="https://www.usgs.gov/tools/geographic-names-information-system-gnis">geographical names</a><!--environment -->
-<a href="https://www.gq.com/">GQ men's fashion</a><!--culture -->
-<a href="https://www.haaretz.com/">Haaretz; Israel</a><!-- news -->
-<a href="https://www.huffpost.com/">HuffPost</a><!--news * -->
-<a href="https://www.idolator.com/">Idolator; music</a><!-- entertainment-->
-<a href="https://www.ign.com/">IGN video games</a><!--games-->
-<a href="https://www.businessinsider.com/culture">Business Insider (culture)</a><!--culture -->
-<a href="https://www.poynter.org/ifcn/">International Fact-Checking Network</a><!--journalism -->
-<a href="https://www.ipsnews.net/">Inter Press Service</a><!--news -->
-<a href="https://jacobin.com/">Jacobin</a><!--magazine -->
-<a href="https://jamanetwork.com/">JAMA</a><!--medicine -->
-<a href="https://www.kirkusreviews.com/">Kirkus Reviews; book reviews</a><!--entertainment -->
-<a href="https://www.kommersant.ru/">Kommersant; Russian</a><!--news -->
-<a href="https://mondediplo.com/">Le Monde diplomatique</a><!--magazine -->
-<a href="https://www.latimes.com/">Los Angeles Times</a><!-- -->
-<a href="https://mg.co.za/">Mail &amp; Guardian; South Africa"</a><!-- -->
-<a href="https://www.metacritic.com/">Metacritic; movie reviews</a><!-- -->
-<a href="https://www.motherjones.com/">Mother Jones</a><!-- -->
-<a href="https://www.msnbc.com/">MSNBC</a><!-- -->
-<a href="https://www.nationalgeographic.com/">National Geographic</a><!-- -->
-<a href="https://www.nbcnews.com/">NBC News</a><!-- -->
-<a href="https://www.newslaundry.com/">Newslaundry</a><!-- -->
-<a href="https://www.newsweek.com/">Newsweek</a><!--news -->
-<a href="https://nymag.com/">New York Magazine</a><!-- -->
-<a href="https://www.nydailynews.com/">New York Daily News</a><!-- -->
-<a href="https://www.nme.com/">NME; music</a><!-- -->https://www.iranicaonline.org/
-<a href="https://www.npr.org/">NPR</a><!--news -->
-<a href="https://people.com/">People</a><!-- -->
-<a href="https://www.youtube.com/@PeopleMakeGames">People Make Games</a><!--games -->
-<a href="https://www.pewresearch.org/">Pew Research Center</a><!-- -->
-<a href="https://www.politico.com/">Politico</a><!-- -->
-<a href="https://www.politifact.com/">PolitiFact</a><!-- -->
-<a href="https://www.polygon.com/">Polygon; gaming</a><!-- -->
-<a href="https://www.propublica.org/">ProPublica</a><!-- -->
-<a href="https://qz.com/">Quartz</a><!-- -->
-<a href="https://www.rfa.org/english">Radio Free Asia</a><!-- -->
-<a href="https://www.rappler.com/"snide>Rappler / Phillipines</a><!-- -->
-<a href="https://reason.com/">Reason</a><!-- -->
-<a href="https://religionnews.com/">Religion News Service</a><!-- -->
-<a href="https://www.reuters.com/">Reuters</a><!-- -->
-<a href="https://www.rollingstone.com/">Rolling Stone</a><!-- -->
-<a href="https://www.rottentomatoes.com/">Rotten Tomatoes</a><!-- -->
-<a href="https://www.rte.ie/">RTÉ Irish news</a><!-- -->
-<a href="https://sciencebasedmedicine.org/">Science-Based Medicine</a><!-- -->
-<a href="https://www.scientificamerican.com/">Scientific American</a><!-- -->
-<a href="https://www.scmp.com/">SCMP South China Morning Post</a><!-- -->
-<a href="https://www.scotusblog.com/">SCOTUSblog; supreme court news</a><!-- -->
-<a href="https://www.sixthtone.com/">Sixth Tone; China</a><!-- -->
-<a href="https://news.sky.com/">Sky News UK</a><!-- -->
-<a href="https://www.snopes.com/">Snopes</a><!-- -->
-<a href="https://www.splcenter.org/">Southern Poverty Law Center</a><!-- -->
-<a href="https://www.space.com/">Space.com</a><!-- -->
-<a href="https://www.theage.com.au/">The Age; Australia</a><!-- -->
-<a href="https://www.theatlantic.com/">The Atlantic</a><!-- -->
-<a href="https://www.theaustralian.com.au/">The Australian</a><!-- -->
-<a href="https://www.avclub.com/">The A.V. Club; pop culture</a><!-- -->
-<a href="https://www.csmonitor.com/">The Christian Science Monitor</a><!-- -->
-<a href="https://theconversation.com/us">The Conversation</a><!-- -->
-<a href="https://thediplomat.com/">The Diplomat</a><!-- -->
-<a href="https://www.economist.com/">The Economist</a><!-- -->
-<a href="https://www.theglobeandmail.com/">The Globe and Mail</a><!-- -->
-<a href="https://www.theguardian.com/us">The Guardian</a><!-- -->
-<a href="https://thehill.com/">The Hill</a><!-- -->
-<a href="https://www.thehindu.com/">The Hindu</a><!-- -->
-<a href="https://www.hollywoodreporter.com/">The Hollywood Reporter</a><!-- -->
-<a href="https://www.the-independent.com/">The Independent</a><!-- -->
-<a href="https://indianexpress.com/international/">The Indian Express</a><!-- -->
-<a href="https://theintercept.com/">The Intercept</a><!-- -->
-<a href="https://www.thejc.com/">The Jewish Chronicle</a><!-- -->
-<a href="https://www.themarysue.com/">The Mary Sue; pop culture</a><!-- -->
-<a href="https://www.thenation.com/">The Nation</a><!-- -->
-<a href="https://newrepublic.com/">The New Republic</a><!-- -->
-<a href="https://www.newyorker.com/">The New Yorker</a><!-- -->
-<a href="https://www.nytimes.com/">The New York Times</a><!-- -->
-<a href="https://www.nzherald.co.nz/">The New Zealand Herald</a><!-- -->
-<a href="https://www.theregister.com/">The Register</a><!-- -->
-<a href="https://www.smh.com.au/">The Sydney Morning Herald</a><!-- -->
-<a href="https://www.thetimes.com/">The Times</a><!-- -->
-<a href="https://www.theverge.com/">The Verge</a><!-- -->
-<a href="https://www.wsj.com/">The Wall Street Journal</a><!-- -->
-<a href="https://www.washingtonpost.com/">The Washington Post</a><!-- -->
-<a href="https://thewire.in/">The Wire India</a><!-- -->
-<a href="https://www.thewrap.com/">TheWrap; moviews</a><!-- -->
-<a href="https://time.com/">Time</a><!-- -->
-<a href="https://torrentfreak.com/">TorrentFreak</a><!-- -->
-<a href="https://www.tvguide.com/">TV Guide</a><!-- -->
-<a href="https://www.usatoday.com/">USA Today</a><!-- -->
-<a href="https://www.usnews.com/">U.S. News &amp; World Report</a><!-- -->
-<a href="https://www.vanityfair.com/">Vanity Fair</a><!-- -->
-<a href="https://variety.com/">Variety</a><!-- -->
-<a href="https://venturebeat.com/">VentureBeat</a><!-- -->
-<a href="https://www.vogue.com/">Vogue</a><!-- -->
-<a href="https://www.voanews.com/">Voice of America</a><!-- -->
-<a href="https://www.vox.com/">Vox</a><!-- -->
-<a href="https://www.wired.com/">Wired</a><!-- -->
-<a href="https://news.yahoo.com/">Yahoo News</a><!-- -->
-<a href="https://www.zdnet.com/">ZDNet</a><!-- -->`;
-var urls
-var index = 0
-initilize()
+const $ = id => document.getElementById(id);
+const ENTRIES = LINKS.trim().split('\n').map(line => {
+  const parsed = /^(<a .*<\/a>)<!--(.*)-->$/.exec(line.trim());
+  if (!parsed) { console.warn('Skipped a badly formed line:', line); return null; }
+  const [category, country, description] = parsed[2].split('|').map(part => part.trim());
+  return { anchor: parsed[1], category, country, description };
+}).filter(Boolean);
 
+let start = 0;                                        // index of the first link on the current page
+const selectedEntries = () => ENTRIES.filter(entry => $('category').value === ALL || entry.category === $('category').value);
 
-function initilize(){
-  urls = urlsTextList.trim().split('\n');
-  let html = window.localStorage.getItem("html")
-  if (html === undefined || html === '') {
-    console.log('--1--')
-    displayUrl(1)
-  } else {
-    console.log('--2--')
-    document.getElementById("url").innerHTML = html
-    index = parseInt(window.localStorage.getItem("index"))
-    if (index === undefined) {
-      index = 0
-    }
+function show(rows, summary) {                        // rows: [number, entry] pairs
+  $('range').textContent = summary;
+  $('list').replaceChildren(...rows.map(([number, entry]) => {
+    const holder = document.createElement('div');
+    holder.innerHTML = entry.anchor;                  // trusted data from this file
+    const link = Object.assign(holder.firstElementChild, { target: '_blank', rel: 'noopener' });
+    const row = document.createElement('tr');
+    const category = $('category').value === ALL ? [entry.category] : [];   // show the category only when mixing them
+    [number, link, ...category, entry.country, entry.description].forEach(content => row.insertCell().append(content));
+    return row;
+  }));
+}
+
+function save() {
+  try { localStorage.setItem('reputable-sites', JSON.stringify({ category: $('category').value, start })); } catch { /* storage blocked */ }
+}
+
+function showPage() {
+  const items = selectedEntries();
+  if (start >= items.length) start = 0;
+  const rows = items.slice(start, start + PAGE_SIZE).map((entry, i) => [start + i + 1, entry]);
+  show(rows, `${rows.length ? start + 1 : 0}-${start + rows.length} of ${items.length}`);
+  save();
+}
+
+function turn(direction) {                            // +1 next page, -1 previous page, wrapping around
+  const lastStart = Math.max(0, Math.ceil(selectedEntries().length / PAGE_SIZE) - 1) * PAGE_SIZE;
+  start += direction * PAGE_SIZE;
+  if (start > lastStart) start = 0;
+  else if (start < 0) start = lastStart;
+  showPage();
+}
+
+function showRandom() {
+  const items = selectedEntries().map((entry, i) => [i + 1, entry]);
+  for (let i = items.length - 1; i > 0; i--) {        // shuffle, so no link appears twice
+    const j = Math.floor(Math.random() * (i + 1));
+    [items[i], items[j]] = [items[j], items[i]];
   }
+  show(items.slice(0, PAGE_SIZE), `${Math.min(PAGE_SIZE, items.length)} random of ${items.length}`);
 }
 
-
-function displayUrl(di){
-  html = "<table>"
-  console.log('di 1=' + di)
-  for (let i=0; i < 7; i++) {
-    if (di > 0 && index >= urls.length) {
-      index = 0
-    } else if (di < 0 && index <0 ) {
-      index = urls.length -1
-    }
-    html += '<tr><td>' + (index+1) + '</td><td>' + urls[index] +
-    '</td><td>' + comment(urls[index]) + '</td></tr>'
-    index += di
-  }
-  console.log('html=' + html)
-  document.getElementById("url").innerHTML = html
-  window.localStorage.setItem('html', html)
-  window.localStorage.setItem('index', index.toString())
+function showAll() {
+  const items = selectedEntries();
+  show(items.map((entry, i) => [i + 1, entry]), `All ${items.length}`);
 }
 
+MENU.forEach(name => $('category').add(new Option(name)));
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem('reputable-sites')) ?? {}; } catch { /* nothing saved yet */ }
+$('category').value = MENU.includes(saved.category) ? saved.category : DEFAULT_CATEGORY;
+start = Number.isInteger(saved.start) && saved.start >= 0 ? saved.start : 0;
 
-
-function displayRandomUrl(){
-  html = "<table>"
-  for (let i=0; i < 7; i++) {
-    let ind = Math.floor(Math.random() * (urls.length-7))
-    html += '<tr><td>' + (ind+1) + '</td><td>' + urls[ind] +
-    '</td><td>' + comment(urls[ind]) + '</td></tr>'
-  }
-  document.getElementById("url").innerHTML = html
-  window.localStorage.setItem('html', html)
-}
-
-
-function displayAllUrls(){
-  window.localStorage.setItem('isAll', true)
-  html = "<table>"
-  for (let i=0; i < urls.length; i++) {
-    html += '<tr><td>' + (i+1) + '</td><td>' + urls[i] +
-    '</td><td>' + comment(urls[i]) + '</td></tr>'
-  }
-  console.log('html=' + html)
-  document.getElementById("url").innerHTML = html
-  window.localStorage.setItem('html', html)
-  window.localStorage.setItem('index', '0')
-}
-
-
-function comment(url){
-    i_start = url.indexOf('<!--') +4
-    i_end = url.indexOf('-->')
-    return (url.substring(i_start, i_end))
-}
-
-    </script>
+$('category').addEventListener('change', () => { start = 0; showPage(); });
+$('next').addEventListener('click', () => turn(1));
+$('prev').addEventListener('click', () => turn(-1));
+$('random').addEventListener('click', showRandom);
+$('all').addEventListener('click', showAll);
+showPage();
+</script>
 </body>
-
 </html>

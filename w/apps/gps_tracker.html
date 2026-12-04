@@ -21,7 +21,7 @@
           <text y="-66" fill="#c00" font-weight="bold">N</text>
           <text y="84">S</text><text x="-72" y="8">W</text><text x="72" y="8">E</text>
         </g>
-        <polygon id="arrow" points="0,-58 12,-34 5,-34 5,40 -5,40 -5,-34 -12,-34" fill="#999" fill-opacity="0.85"/>
+        <polygon id="arrow" points="0,-58 12,-34 5,-34 5,40 -5,40 -5,-34 -12,-34" fill="#c00"/>
       </svg>
       <div style="line-height:1.7">
         Travel (GPS): <b id="travel">-</b><br>
@@ -33,6 +33,7 @@
       <tr><td>Speed accuracy</td><td id="accuracy">-</td></tr>
       <tr><td>Steps</td><td id="steps">0</td></tr>
       <tr><td>Distance</td><td id="distance">0.00 km (0.00 mi)</td></tr>
+      <tr><td>Date/time</td><td id="now">-</td></tr>
     </table>
     <p id="status" style="color:#555;min-height:1.2em"></p>
     <h3>Average walking speeds</h3>
@@ -55,8 +56,8 @@ const WALKING = [   // age, women km/h, men km/h
 
 let watchId = null, lastFixTime = null, distanceKm = 0;
 let steps = 0, lastStepTime = 0, aboveThreshold = false;
-let deviceHeading = null, travelHeading = null, lastTravel = null;   // degrees from north
-let drawQueued = false, compassSeen = false;
+let deviceHeading = null, travelHeading = null;   // degrees from north
+let drawQueued = false, compassSeen = false, clockId = null;
 
 const formatSpeed = kmh => `${kmh.toFixed(1)} km/h (${(kmh * MILES_PER_KM).toFixed(1)} mph)`;
 
@@ -133,15 +134,10 @@ const describe = degrees => `${Math.round(degrees) % 360}° (${DIRECTIONS[Math.r
 function drawCompass() {
   drawQueued = false;
   $('travel').textContent = travelHeading === null ? 'n/a (keep moving)' : describe(travelHeading);
-  const phone = deviceHeading ?? 0;                  // without a compass, assume the phone points north
-  if (deviceHeading !== null) {
-    $('facing').textContent = describe(deviceHeading);
-    $('rose').setAttribute('transform', `rotate(${-phone})`);              // the cross turns against the phone
+  if (deviceHeading !== null) {                      // the red arrow is fixed and points to the top of the window;
+    $('facing').textContent = describe(deviceHeading);   // the rose turns against the phone so N stays on magnetic north
+    $('rose').setAttribute('transform', `rotate(${-deviceHeading})`);
   }
-  if (travelHeading !== null) lastTravel = travelHeading;
-  const arrow = $('arrow');                          // red = live GPS direction, grey = last known (or none yet)
-  arrow.setAttribute('fill', travelHeading === null ? '#999' : '#c00');
-  arrow.setAttribute('transform', `rotate(${(lastTravel ?? phone) - phone})`);
 }
 
 function setRunning(running) {
@@ -151,6 +147,8 @@ function setRunning(running) {
 
 async function start() {                            // runs from a click, which iOS needs for motion access
   setRunning(true);
+  showNow();
+  clockId = setInterval(showNow, 1000);
   lastFixTime = null;
   if (navigator.geolocation) {
     watchId = navigator.geolocation.watchPosition(onPosition, onGpsError,
@@ -173,6 +171,8 @@ async function start() {                            // runs from a click, which 
 }
 
 function stop() {
+  clearInterval(clockId);
+  showNow();                                         // the clock stays at the time of the stop
   navigator.geolocation?.clearWatch(watchId);
   removeEventListener('devicemotion', handleMotion);
   removeEventListener(COMPASS_EVENT, handleOrientation);
@@ -184,11 +184,52 @@ function reset() {
   steps = 0;
   distanceKm = 0;
   showTotals();
+  try { sessionStorage.removeItem(SAVE_KEY); } catch {}
 }
+
+// Current date/time, e.g. "Dec 10 10:00 AM"
+const formatTime = ms => new Date(ms).toLocaleString('en-US',
+  { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).replace(',', '');
+
+function showNow() {
+  const text = formatTime(Date.now());
+  if ($('now').textContent !== text) $('now').textContent = text;
+}
+
+// When the tab is hidden, stop tracking and keep the time, steps and distance in sessionStorage.
+// They are shown again when the tab is visible (also after the browser reloads a discarded tab).
+const SAVE_KEY = 'gps-tracker-state';
+
+function saveState() {
+  try { sessionStorage.setItem(SAVE_KEY, JSON.stringify({ time: Date.now(), steps, distanceKm })); } catch {}
+}
+
+function restoreState() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(SAVE_KEY) || 'null');
+    if (!saved) return;
+    steps = saved.steps;
+    distanceKm = saved.distanceKm;
+    showTotals();
+    $('now').textContent = formatTime(saved.time);   // frozen at the time of the stop until Start is clicked
+  } catch {}
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    if (!$('stop').disabled) $('stop').click();
+    saveState();
+  } else {
+    restoreState();
+    setStatus('');
+  }
+});
 
 $('walking').innerHTML = '<tr><th>Age</th><th>Women</th><th>Men</th></tr>' +
   WALKING.map(([age, women, men]) =>
     `<tr><td>${age}</td><td>${formatSpeed(women)}</td><td>${formatSpeed(men)}</td></tr>`).join('');
+
+restoreState();
 
 $('start').addEventListener('click', start);
 $('stop').addEventListener('click', stop);
