@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Network and browser info</title>
+  <style>
+    body { font-family: monospace; font-size: 12px; margin: 8px; }
+    #cols { column-width: 40em; column-gap: 2em; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 0 1em; break-inside: avoid; }
+  </style>
+</head>
+<body>
+  Items already in list-system-attributes.html are not repeated here. [!] = worth a look, [ok] = good sign.<br>
+  Contacts cloudflare.com, ipwho.is (or ipapi.co), ipify.org and a Google STUN server. Nothing is stored.
+  <br><button id="rerun">Re-run</button> <button id="copy">Copy report</button>
+  <div id="cols">
+    <pre id="net"></pre>
+    <pre id="ident"></pre>
+    <pre id="sec"></pre>
+    <pre id="silent"></pre>
+    <pre id="perm"></pre>
+    <pre id="perf"></pre>
+  </div>
+
+<script>
+const $ = id => document.getElementById(id);
+const TITLES = {
+  net:    'Network / IP (what every server sees)',
+  ident:  'Identification (fingerprint)',
+  sec:    'Security & tracking protection',
+  silent: 'Readable without permission',
+  perm:   'Permissions (sites must ask)',
+  perf:   'Memory, CPU & storage'
+};
+const data = {};
+const show = id => $(id).textContent = TITLES[id] + '\n' +
+  [...data[id]].map(([k, v]) => ' ' + (k + ':').padEnd(22) + v).join('\n');
+const section = id => {
+  data[id] = new Map();
+  return (k, v, flag) => {
+    data[id].set(k, (flag === 'warn' ? '[!] ' : flag === 'ok' ? '[ok] ' : '') + (v == null ? '?' : v));
+    show(id);
+  };
+};
+const num = (n, d = 0) => n == null || isNaN(n) ? '?' : n.toFixed(d);
+const MB = b => (b / 1048576).toFixed(1) + ' MB';
+const get = (url, opts = {}) => fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(8000), ...opts });
+
+async function sha(s) {
+  if (globalThis.crypto?.subtle) {
+    const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+    return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+  }
+  let h = 5381; for (const ch of s) h = ((h << 5) + h + ch.charCodeAt(0)) >>> 0;
+  return h.toString(16).padStart(8, '0');
+}
+
+// ---------- 1. Network / IP ----------
+async function network() {
+  const set = section('net');
+  set('Public IP', 'looking up...');
+  const errs = [];
+  const attempt = async (name, fn) => { try { return await fn(); } catch (e) { errs.push(name + ' (' + (e.message || e) + ')'); return null; } };
+
+  const [cf, geo0, v4, v6] = await Promise.all([
+    attempt('cloudflare', async () => {
+      const txt = await (await get('https://www.cloudflare.com/cdn-cgi/trace')).text();
+      return Object.fromEntries(txt.trim().split('\n').map(l => l.split(/=(.*)/s).slice(0, 2)));
+    }),
+    attempt('ipwho.is', async () => {
+      const j = await (await get('https://ipwho.is/')).json();
+      if (!j.success) throw new Error(j.message);
+      return { ip: j.ip, isp: j.connection?.isp, org: j.connection?.org, asn: j.connection?.asn, city: j.city, region: j.region,
+               country: j.country, tzId: j.timezone?.id, tzOff: j.timezone?.offset };
+    }),
+    get('https://api.ipify.org?format=json').then(r => r.json()).then(j => j.ip, () => null),
+    get('https://api6.ipify.org?format=json').then(r => r.json()).then(j => j.ip, () => null)
+  ]);
+  const geo = geo0 || await attempt('ipapi.co', async () => {
+    const j = await (await get('https://ipapi.co/json/')).json();
+    if (j.error) throw new Error(j.reason);
+    return { ip: j.ip, isp: j.org, org: j.org, asn: j.asn, city: j.city, region: j.region, country: j.country_name, tzId: j.timezone, tzOff: null };
+  });
+
+  const ip = geo?.ip || cf?.ip || v4 || v6;
+  if (ip) set('Public IP', ip);
+  else set('Public IP', 'UNAVAILABLE: no lookup service could be reached', 'warn');
+  set('IPv4', v4 || (ip && !ip.includes(':') ? ip : 'none'));
+  set('IPv6', v6 || (ip && ip.includes(':') ? ip : 'none'));
+  set('ISP', geo?.isp);
+  set('Organization', geo?.org);
+  set('ASN', geo?.asn ? 'AS' + String(geo.asn).replace(/^AS/i, '') : '?');
+  set('Location (from IP)', geo ? [geo.city, geo.region, geo.country].filter(Boolean).join(', ') : cf?.loc);
+  if (geo?.tzId) {
+    const off = -new Date().getTimezoneOffset() * 60;
+    const bad = geo.tzOff != null ? geo.tzOff !== off : geo.tzId !== Intl.DateTimeFormat().resolvedOptions().timeZone;
+    set('IP time zone', geo.tzId);
+    set('IP vs browser time', bad ? 'MISMATCH (VPN/proxy or travel?)' : 'consistent', bad ? 'warn' : 'ok');
+  }
+  if (cf) {
+    set('HTTP / TLS', `${cf.http} / ${cf.tls}`, /1\.[23]/.test(cf.tls) ? 'ok' : 'warn');
+    set('Edge / WARP', `${cf.colo} / ${cf.warp}  (gateway ${cf.gateway})`);
+  }
+  if (errs.length) set('Lookup failures', errs.join('; '), 'warn');
+  if (!ip) set('Hint', 'open this file directly in your browser; sandboxed previews, extensions or firewalls block requests');
+
+  try {
+    const t = [];
+    for (let i = 0; i < 6; i++) { const t0 = performance.now(); await get('https://www.cloudflare.com/cdn-cgi/trace?_=' + Date.now() + i); t.push(performance.now() - t0); }
+    t.shift();
+    set('Latency min/avg/max', `${num(Math.min(...t))} / ${num(t.reduce((a, b) => a + b) / t.length)} / ${num(Math.max(...t))} ms`);
+  } catch (e) {}
+  return new Set([ip, v4, v6].filter(Boolean));
+}
+
+// ---------- 2. Identification ----------
+const canvasData = () => {
+  const c = document.createElement('canvas'); c.width = 260; c.height = 60;
+  const x = c.getContext('2d'); x.textBaseline = 'top'; x.font = '16px Arial';
+  x.fillStyle = '#f60'; x.fillRect(100, 1, 62, 20); x.fillStyle = '#069';
+  x.fillText('Cwm fjordbank glyphs vext quiz \u{1F600}', 2, 15);
+  x.fillStyle = 'rgba(102,204,0,.7)'; x.fillText('Cwm fjordbank glyphs vext quiz', 4, 17);
+  return c.toDataURL();
+};
+function fontsFound() {
+  const list = ['Arial', 'Helvetica', 'Times New Roman', 'Courier New', 'Verdana', 'Georgia', 'Tahoma', 'Trebuchet MS', 'Impact', 'Comic Sans MS',
+    'Segoe UI', 'Calibri', 'Cambria', 'Consolas', 'Roboto', 'Ubuntu', 'Cantarell', 'Menlo', 'Monaco', 'Lucida Grande', 'Futura', 'Gill Sans',
+    'Palatino', 'Optima', 'Noto Sans', 'DejaVu Sans', 'Liberation Sans', 'Apple Color Emoji', 'Segoe UI Emoji', 'Helvetica Neue'];
+  const base = ['monospace', 'sans-serif', 'serif'];
+  const s = document.createElement('span');
+  s.textContent = 'mmmmmmmmmmlli';
+  s.style.cssText = 'position:absolute;left:-9999px;font-size:72px';
+  document.body.appendChild(s);
+  const w = {}; base.forEach(b => { s.style.fontFamily = b; w[b] = s.offsetWidth; });
+  const found = list.filter(f => base.some(b => { s.style.fontFamily = `'${f}',${b}`; return s.offsetWidth !== w[b]; }));
+  s.remove();
+  return { found, total: list.length };
+}
+async function identification() {
+  const set = section('ident');
+  const a = await sha(canvasData()), b = await sha(canvasData());
+  set('Canvas hash', a.slice(0, 16));
+  set('Canvas randomized', a !== b ? 'yes: browser adds noise' : 'no: stable per device', a !== b ? 'ok' : undefined);
+  const f = fontsFound();
+  set('Fonts detected', `${f.found.length}/${f.total}: ${f.found.join(', ')}`);
+  set('Browser plugins', navigator.plugins?.length ?? '?');
+  let gl = '';
+  try { const g = document.createElement('canvas').getContext('webgl'); const x = g.getExtension('WEBGL_debug_renderer_info'); gl = g.getParameter(x.UNMASKED_RENDERER_WEBGL); } catch (e) {}
+  const id = await sha([navigator.userAgent, navigator.languages?.join(), Intl.DateTimeFormat().resolvedOptions().timeZone, screen.width, screen.height,
+    devicePixelRatio, navigator.hardwareConcurrency, navigator.deviceMemory, gl, a, f.found.join()].join('|'));
+  set('Combined device ID', id.slice(0, 16));
+  set('', '(a tracker can derive an ID like this without cookies)');
+}
+
+// ---------- 3. Security & tracking protection ----------
+async function security(known) {
+  const set = section('sec');
+  set('Do Not Track', navigator.doNotTrack ?? '?');
+  set('Global Privacy Ctrl', navigator.globalPrivacyControl ?? '?');
+  set('Cross-origin isolated', globalThis.crossOriginIsolated ?? '?');
+  let brave = false; try { brave = !!(await navigator.brave?.isBrave?.()); } catch (e) {}
+  set('Brave browser', brave, brave ? 'ok' : undefined);
+  let min = Infinity;
+  for (let i = 0; i < 400; i++) { const a = performance.now(); let b = a; while (b === a) b = performance.now(); min = Math.min(min, b - a); }
+  set('Timer precision', min >= 1 ? num(min, 1) + ' ms (reduced: privacy mode)' : num(min * 1000) + ' us', min >= 1 ? 'ok' : undefined);
+
+  // WebRTC leak check
+  const cands = await new Promise(resolve => {
+    const out = []; let pc;
+    try { pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }); } catch (e) { return resolve(null); }
+    const done = () => { try { pc.close(); } catch (e) {} resolve(out); };
+    pc.createDataChannel('x');
+    pc.onicecandidate = e => { if (!e.candidate) return done(); const p = e.candidate.candidate.split(' '); out.push({ type: p[7], addr: p[4] }); };
+    pc.createOffer().then(o => pc.setLocalDescription(o)).catch(done);
+    setTimeout(done, 5000);
+  });
+  if (!cands) set('WebRTC', 'disabled', 'ok');
+  else {
+    const srflx = [...new Set(cands.filter(c => c.type === 'srflx').map(c => c.addr))];
+    const lan = cands.filter(c => c.type === 'host' && !c.addr.endsWith('.local')).map(c => c.addr);
+    const mdns = cands.some(c => c.addr.endsWith('.local'));
+    const leak = known.size && srflx.some(a => !known.has(a));
+    set('WebRTC public addr', srflx.join(', ') || 'none revealed');
+    set('WebRTC vs HTTP IP', leak ? 'DIFFERENT: possible VPN leak' : srflx.length ? 'same' : 'n/a', leak ? 'warn' : 'ok');
+    set('WebRTC LAN address', lan.length ? lan.join(', ') + ' (exposed)' : mdns ? 'hidden (mDNS name)' : 'none revealed', lan.length ? 'warn' : 'ok');
+  }
+
+  // Ad / tracker blocking
+  const bait = document.createElement('div');
+  bait.className = 'adsbox ad-banner ad-placeholder pub_300x250 text-ad textAd';
+  bait.style.cssText = 'position:absolute;left:-999px;top:-999px;width:10px;height:10px';
+  bait.innerHTML = '&nbsp;'; document.body.appendChild(bait);
+  await new Promise(r => setTimeout(r, 150));
+  const cs = getComputedStyle(bait);
+  const hidden = bait.offsetHeight === 0 || cs.display === 'none' || cs.visibility === 'hidden';
+  bait.remove();
+  const probes = [['AdSense', 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js'], ['DoubleClick', 'https://static.doubleclick.net/instream/ad_status.js'],
+                  ['Analytics', 'https://www.google-analytics.com/analytics.js'], ['FB Pixel', 'https://connect.facebook.net/en_US/fbevents.js']];
+  const control = await get('https://www.cloudflare.com/cdn-cgi/trace', { mode: 'no-cors' }).then(() => true, () => false);
+  const res = await Promise.all(probes.map(([, u]) => get(u, { mode: 'no-cors' }).then(() => true, () => false)));
+  const blocked = probes.filter((_, i) => !res[i]).map(p => p[0]);
+  set('Ad bait hidden', hidden, hidden ? 'ok' : undefined);
+  set('Trackers blocked', control ? `${blocked.length}/${probes.length} ${blocked.join(', ')}` : 'unreliable (offline?)', blocked.length ? 'ok' : undefined);
+  set('Ad/tracker blocking', !control ? 'unknown' : (hidden || blocked.length >= 2) ? 'active' : blocked.length ? 'partial' : 'none detected',
+      control && (hidden || blocked.length) ? 'ok' : 'warn');
+}
+
+// ---------- 4. Readable without permission ----------
+async function silent() {
+  const set = section('silent');
+  set('Referrer', document.referrer || '(none)');
+  set('History length', history.length);
+  set('Cookies visible', document.cookie ? document.cookie.split(';').length : 0);
+  set('Multi-monitor', screen.isExtended ?? '?');
+  set('Gamepads connected', navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean).length : '?');
+  try {
+    const d = await navigator.mediaDevices.enumerateDevices();
+    const n = k => d.filter(x => x.kind === k).length;
+    set('Cam / mic / speaker', `${n('videoinput')} / ${n('audioinput')} / ${n('audiooutput')} (names need permission)`);
+  } catch (e) { set('Cam / mic / speaker', 'n/a'); }
+  try {
+    const b = await navigator.getBattery();
+    set('Battery', `${Math.round(b.level * 100)}%, ${b.charging ? 'charging' : 'on battery'}, readable by sites`, 'warn');
+  } catch (e) { set('Battery', 'not exposed', 'ok'); }
+  set('Speech voices', globalThis.speechSynthesis ? speechSynthesis.getVoices().length : '?');
+  set('Page visible/focused', `${document.visibilityState} / ${document.hasFocus()}`);
+}
+
+// ---------- 5. Permissions ----------
+async function permissions() {
+  const set = section('perm');
+  const risky = new Set(['push', 'clipboard-read', 'midi']);
+  for (const name of ['push', 'clipboard-read', 'clipboard-write', 'midi', 'persistent-storage', 'screen-wake-lock',
+                      'accelerometer', 'gyroscope', 'magnetometer', 'background-sync', 'local-fonts']) {
+    try {
+      const st = (await navigator.permissions.query({ name })).state;
+      set(name, st, st === 'granted' && risky.has(name) ? 'warn' : st === 'denied' ? 'ok' : undefined);
+    } catch (e) { set(name, 'unsupported'); }
+  }
+}
+
+// ---------- 6. Memory, CPU & storage ----------
+function lsFree() {
+  const k = '__cap_test__'; let size = 1024, lo = 0;
+  try {
+    localStorage.removeItem(k);
+    while (size <= 32 * 1048576) { try { localStorage.setItem(k, 'x'.repeat(size)); lo = size; size *= 2; } catch (e) { break; } }
+    let hi = size;
+    while (lo > 0 && hi - lo > 4096) { const mid = (lo + hi) >> 1; try { localStorage.setItem(k, 'x'.repeat(mid)); lo = mid; } catch (e) { hi = mid; } }
+    return lo;
+  } catch (e) { return null; } finally { try { localStorage.removeItem(k); } catch (e) {} }
+}
+async function perf() {
+  const set = section('perf');
+  if (performance.memory) {
+    const m = performance.memory;
+    set('JS heap', `${MB(m.usedJSHeapSize)} used / ${MB(m.totalJSHeapSize)} alloc / ${MB(m.jsHeapSizeLimit)} max`);
+  } else set('JS heap', '? (Chromium only)');
+  const n = performance.getEntriesByType('navigation')[0];
+  if (n) set('Page DNS/conn/TTFB', `${num(n.domainLookupEnd - n.domainLookupStart)} / ${num(n.connectEnd - n.connectStart)} / ${num(n.responseStart - n.requestStart)} ms`);
+  try {
+    const e = await navigator.storage.estimate();
+    set('Storage breakdown', e.usageDetails ? Object.entries(e.usageDetails).map(([k, v]) => `${k} ${MB(v)}`).join(', ') : '? (Chromium only)');
+    set('Storage quota', (e.quota / 1073741824).toFixed(1) + ' GB total allowed for this site');
+  } catch (e) {}
+  try { set('Persistent storage', await navigator.storage.persisted()); } catch (e) {}
+  try {
+    let used = 0; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); used += k.length + localStorage.getItem(k).length; }
+    set('localStorage in use', `${localStorage.length} keys, ${(used / 1024).toFixed(1)} KB`);
+    const free = lsFree();
+    set('localStorage free', free ? `${(free / 1048576).toFixed(2)} M chars (~${(free * 2 / 1048576).toFixed(1)} MB UTF-16)` : '? / blocked');
+  } catch (e) { set('localStorage', 'blocked', 'warn'); }
+  try { set('IndexedDB databases', indexedDB.databases ? (await indexedDB.databases()).length : '?'); } catch (e) {}
+  try { set('Cache Storage', globalThis.caches ? (await caches.keys()).length + ' caches' : '?'); } catch (e) {}
+  try { set('Service workers', navigator.serviceWorker ? (await navigator.serviceWorker.getRegistrations()).length : '?'); } catch (e) {}
+  const fps = await new Promise(res => {
+    let t0, c = 0;
+    const f = t => { if (t0 == null) t0 = t; else c++; (t - t0 >= 1000) ? res(c * 1000 / (t - t0)) : requestAnimationFrame(f); };
+    requestAnimationFrame(f); setTimeout(() => res(null), 3000);
+  });
+  set('Refresh rate (measured)', fps ? '~' + Math.round(fps) + ' Hz' : 'n/a (tab in background?)');
+  await new Promise(r => setTimeout(r, 50));
+  const t = performance.now(); let x = 0;
+  for (let i = 1; i <= 2e7; i++) x += Math.sqrt(i) * Math.sin(i);
+  const ms = performance.now() - t;
+  set('JS speed (20M ops)', `${num(ms)} ms (~${num(20 / (ms / 1000))} M ops/s)${x === 42 ? '!' : ''}`);
+}
+
+// ---------- Run ----------
+async function run() {
+  for (const id of Object.keys(TITLES)) { data[id] = new Map(); show(id); }
+  silent(); permissions(); identification();
+  const known = await network();
+  await security(known);
+  await perf();
+}
+$('rerun').onclick = run;
+$('copy').onclick = async e => {
+  const text = Object.keys(TITLES).map(id => $(id).textContent).join('\n\n');
+  try { await navigator.clipboard.writeText(text); e.target.textContent = 'Copied'; } catch (err) { e.target.textContent = 'Copy failed'; }
+  setTimeout(() => e.target.textContent = 'Copy report', 1500);
+};
+run();
+</script>
+</body>
+</html>

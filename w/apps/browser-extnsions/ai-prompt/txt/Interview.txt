@@ -1,0 +1,49 @@
+#====You
+## context
+I want to be effective and spend less time with you.
+## task
+Report your abilities in this chat before we begin.
+## requirements
+Answer briefly, one line each:
+1. Tools: web search, run code, read uploads, create files (which formats), read images?
+2. Knowledge cutoff with web search off?
+3. Memory: anything carried over from past chats?
+4. Which of my rules do you see (custom instructions/preferences)?
+5. Limits: context window or settings you can't report reliably?
+6. List your assumptions about this session.
+7. Ask me anything you need before starting.
+8. Can you follow rules that I define for all prompts, if yes how can
+   I define them so that they are permanent and apply to all sessions
+#====Others
+## CONTEXT
+I want to know about free online chat-bots.
+## TASK
+Report information should I know in order to decide which one to use.
+## REQUIREMENTS [check]
+Report the following for the top 5 (most commonly used) chat-bots, skip Grok:
+Capabilities
+  Web search (with citations?)
+  Code execution
+  Image input, image generation
+  Reasoning or "thinking" mode
+  Integrations (Google Drive, email, calendar)
+Quality
+  Accuracy and hallucination rate
+  Strength by task (writing, coding, math, research)
+  Language support
+  Knowledge cutoff
+Limits
+  Free-tier message limits (per hour or per day)
+  Context window size
+Privacy and trust
+  Do my chats train the model by default
+  Opt-out option, retention period, history deletion
+  Account required, region availability
+Usability
+  Memory across chats
+  Custom instructions, projects
+  Apps (web, mobile, desktop), browser extensions
+## output format
+  set of tables
+  use the same font size for everything
+  make output as compact as possible

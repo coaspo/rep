@@ -1,11 +1,15 @@
 apps/NOTES.html
-apps/ai-prompt-browser-extension/Constitutions.txt
-apps/ai-prompt-browser-extension/README.txt
-apps/ai-prompt-browser-extension/Scratchpad.txt
-apps/ai-prompt-browser-extension/Style.txt
-apps/ai-prompt-browser-extension/Tests.txt
-apps/ai-prompt-browser-extension/ai-links.html
-apps/ai-prompt-browser-extension/prompts for prompts.txt
+apps/browser-extnsions/ai-prompt/README.txt
+apps/browser-extnsions/ai-prompt/html/Chatbot-links.html
+apps/browser-extnsions/ai-prompt/html/Top-5-free-chatbots.html
+apps/browser-extnsions/ai-prompt/html/Top-5-free-open-weights-chatbots.html
+apps/browser-extnsions/ai-prompt/prompts for prompts.txt
+apps/browser-extnsions/ai-prompt/txt/Interview.txt
+apps/browser-extnsions/ai-prompt/txt/Plan.txt
+apps/browser-extnsions/ai-prompt/txt/Rules.txt
+apps/browser-extnsions/ai-prompt/txt/Scratchpad.txt
+apps/browser-extnsions/ai-prompt/txt/Style.txt
+apps/browser-extnsions/ai-prompt/txt/Tests.txt
 apps/compare-cultures.html
 apps/email-AI-app/get-pip.html
 apps/email-AI-app/readme.txt
@@ -16,7 +20,9 @@ apps/greek_words_flash_cards/tricky_translations.html
 apps/greek_words_flash_cards/λέξεις_101.html
 apps/greek_words_flash_cards/λέξεις_102.html
 apps/greek_words_flash_cards/λέξεις_απο_βιβλια.html
-apps/list-system-attributes.html
+apps/info-network-browser.html
+apps/info-system.html
+apps/night-sky/Tabbed Page2.html
 apps/night-sky/sky.html
 apps/reaction_time_test.html
 apps/relax-breathing.html

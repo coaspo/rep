@@ -1,3 +1,4 @@
+#====Science
 Answer each of the following in clear, well-reasoned 1 to 4 sentences for each item,
 explicitly distinguishing established facts from philosophical or unproven claims:
 1. How and when is "meaning of life" a value or existential question rather than an empirical one?
@@ -7,7 +8,7 @@ explicitly distinguishing established facts from philosophical or unproven claim
 5. Given the track record of social media, what will be the most likely psychological, economic and political effects of AI?
 6. How does the counter-intuitive nature of quantum mechanics compare to counter-intuitive concepts
    in other fields, such as Gödel's incompleteness theorems in mathematics?
-#--
+#====Art
 Using any combination of: milk, cheese, eggs, potatoes, carrots, celery,
 rice, pasta, and yoghurt (plus basic pantry staples like water, salt, onion, garlic,
 olive oil, oregano, and pepper) give me three distinct, quick meal ideas.

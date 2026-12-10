@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "Snippet Popup Launcher",
+  "version": "3.1",
+  "description": "Click the toolbar icon to insert or edit prompts with persistent storage.",
+  "permissions": ["storage", "activeTab", "scripting"],
+  "icons": {
+    "16": "AI.png",
+    "48": "AI.png",
+    "128": "AI.png"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "scripts": ["background.js"]
+  },
+  "action": {
+    "default_icon": {
+      "16": "AI.png",
+      "32": "AI.png",
+      "48": "AI.png",
+      "128": "AI.png"
+    },
+    "default_title": "Effective chat-bot use"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": ["txt/*", "html/*"],
+      "matches": ["<all_urls>"]
+    }
+  ]
+}
