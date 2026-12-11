@@ -1,15 +1,16 @@
 apps/NOTES.html
-apps/browser-extnsions/ai-prompt/README.txt
-apps/browser-extnsions/ai-prompt/html/Chatbot-links.html
-apps/browser-extnsions/ai-prompt/html/Top-5-free-chatbots.html
-apps/browser-extnsions/ai-prompt/html/Top-5-free-open-weights-chatbots.html
-apps/browser-extnsions/ai-prompt/prompts for prompts.txt
-apps/browser-extnsions/ai-prompt/txt/Interview.txt
-apps/browser-extnsions/ai-prompt/txt/Plan.txt
-apps/browser-extnsions/ai-prompt/txt/Rules.txt
-apps/browser-extnsions/ai-prompt/txt/Scratchpad.txt
-apps/browser-extnsions/ai-prompt/txt/Style.txt
-apps/browser-extnsions/ai-prompt/txt/Tests.txt
+apps/browser-extensions/ai-prompt/README.txt
+apps/browser-extensions/ai-prompt/html/Chatbot-links.html
+apps/browser-extensions/ai-prompt/html/Top-5-free-chatbots.html
+apps/browser-extensions/ai-prompt/html/Top-5-free-open-weights-chatbots.html
+apps/browser-extensions/ai-prompt/prompts for prompts.txt
+apps/browser-extensions/ai-prompt/txt/Interview.txt
+apps/browser-extensions/ai-prompt/txt/Plan.txt
+apps/browser-extensions/ai-prompt/txt/Rules.txt
+apps/browser-extensions/ai-prompt/txt/Rules2.txt
+apps/browser-extensions/ai-prompt/txt/Scratchpad.txt
+apps/browser-extensions/ai-prompt/txt/Style.txt
+apps/browser-extensions/ai-prompt/txt/Tests.txt
 apps/compare-cultures.html
 apps/email-AI-app/get-pip.html
 apps/email-AI-app/readme.txt
@@ -24,17 +25,17 @@ apps/info-network-browser.html
 apps/info-system.html
 apps/night-sky/Tabbed Page2.html
 apps/night-sky/sky.html
+apps/python-utils/τν-προτροπή-περιήγητη-επέκταση/ΔΙΑΒΑΣΕΜΕ.txt
+apps/python-utils/τν-προτροπή-περιήγητη-επέκταση/Δοκιμές.txt
+apps/python-utils/τν-προτροπή-περιήγητη-επέκταση/Προχείρο.txt
+apps/python-utils/τν-προτροπή-περιήγητη-επέκταση/Στυλ.txt
+apps/python-utils/τν-προτροπή-περιήγητη-επέκταση/Συντάγματα.txt
+apps/python-utils/τν-προτροπή-περιήγητη-επέκταση/τν-σύνδεσμοi.html
 apps/reaction_time_test.html
 apps/relax-breathing.html
 apps/reputable_web_sites.html
 apps/speach-to-text.html
 apps/ycombinator_news_scraper.html
-apps/τν-προτροπή-περιήγητη-επέκταση/ΔΙΑΒΑΣΕΜΕ.txt
-apps/τν-προτροπή-περιήγητη-επέκταση/Δοκιμές.txt
-apps/τν-προτροπή-περιήγητη-επέκταση/Προχείρο.txt
-apps/τν-προτροπή-περιήγητη-επέκταση/Στυλ.txt
-apps/τν-προτροπή-περιήγητη-επέκταση/Συντάγματα.txt
-apps/τν-προτροπή-περιήγητη-επέκταση/τν-σύνδεσμοi.html
 art/audio/classical.html
 art/audio/gospel-ancient.html
 art/audio/pop.html

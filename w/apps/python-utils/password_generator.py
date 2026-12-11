@@ -1,5 +1,6 @@
 #!/home/th/python_venv/bin/python
-#source python_venv/bin/activate
+#Activate venv:
+# source python_venv/bin/activate
 import random
 import string
 
