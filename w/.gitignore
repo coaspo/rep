@@ -14,3 +14,18 @@ a.py
 a.html
 .geany
 
+# Build outputs
+build/
+captures/
+.externalNativeBuild/
+.cxx/
+# Caches
+.gradle/
+.kotlin/
+# Machine-specific
+local.properties
+# IDE
+.idea/
+*.iml
+# OS files
+.DS_Store
