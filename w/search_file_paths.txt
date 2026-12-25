@@ -1,4 +1,5 @@
 apps/NOTES.html
+apps/browser-extensions/HTML-save/README.txt
 apps/browser-extensions/ai-prompt/README.txt
 apps/browser-extensions/ai-prompt/html/Chatbot-links.html
 apps/browser-extensions/ai-prompt/html/Top-5-free-chatbots.html
@@ -24,6 +25,7 @@ apps/greek_words_flash_cards/λέξεις_απο_βιβλια.html
 apps/info-network-browser.html
 apps/info-system.html
 apps/night-sky/Tabbed Page2.html
+apps/night-sky/a.html
 apps/night-sky/sky.html
 apps/python-utils/τν-προτροπή-περιήγητη-επέκταση/ΔΙΑΒΑΣΕΜΕ.txt
 apps/python-utils/τν-προτροπή-περιήγητη-επέκταση/Δοκιμές.txt
@@ -96,9 +98,9 @@ food/5-meat/meatballs_.html
 food/6-dairy/cottage_cheese_.html
 food/6-dairy/yogurt.html
 food/7-sweets/caramel_popcorn_.html
+food/7-sweets/melomacarona.txt
 food/7-sweets/rice_pudding.html
 food/7-sweets/sweet_bread_.html
-food/8-junk/tuxedo_chocolate_mousse.html
 food/meta-food/book-notes/fast_food_nation_the_dark_side_of_american_meal.html
 food/meta-food/book-notes/harvards_healthy_living_guide.html
 food/meta-food/book-notes/secret_life_of_groceries;_dark_miracle_of_american_supermarket .html
@@ -116,6 +118,7 @@ food/meta-food/health/natural_blood_components.txt
 food/meta-food/health/oxidative_stress.txt
 food/meta-food/health/protein_bar.html
 food/meta-food/health/sugar_list.html
+food/meta-food/health/tuxedo_chocolate_mousse.html
 food/meta-food/wild_plants_.txt
 projects/ai_course/AI_stress_flexibility.txt
 projects/ai_course/intro.html

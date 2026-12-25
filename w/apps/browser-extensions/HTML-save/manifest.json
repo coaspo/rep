@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "H Snapshot",
+  "version": "1.0",
+  "description": "Saves the current page as HTML with all field values included.",
+  "permissions": ["activeTab", "scripting"],
+  "background": { "service_worker": "background.js" },
+  "action": {
+    "default_title": "Save page with field values",
+    "default_icon": { "16": "16.png", "48": "16.png", "128": "16.png" }
+  },
+  "icons": { "16": "16.png", "48": "16.png", "128": "16.png" }
+}
