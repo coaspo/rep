@@ -1,5 +1,6 @@
 apps/NOTES.html
 apps/browser-extensions/HTML-save/README.txt
+apps/browser-extensions/README.html
 apps/browser-extensions/ai-prompt/README.txt
 apps/browser-extensions/ai-prompt/html/Chatbot-links.html
 apps/browser-extensions/ai-prompt/html/Top-5-free-chatbots.html
